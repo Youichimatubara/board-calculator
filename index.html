@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>石膏ボード拾い出し Ver.10</title>
+<title>石膏ボード拾い出し Ver.11</title>
 <style>
 body{font:16px system-ui;background:#eef2f5;color:#172b39;max-width:800px;margin:auto;padding:16px}
 section{background:white;border-radius:12px;padding:16px;margin:12px 0}
@@ -99,8 +99,27 @@ h2,h3{line-height:1.4}
 #resultJump button{display:block;width:100%;max-width:760px;margin:auto;min-height:52px;font-weight:800;font-size:18px;line-height:1.35;background:#104e4c}
 [hidden]{display:none!important}
 @media(max-width:440px){section{padding:12px} .step-nav button{font-size:12px} .step-nav button span{font-size:17px}}
+/* Ver.11: separate material specifications and ordering totals. */
+.material-mode{display:block;max-width:100%;width:100%;min-height:48px;box-sizing:border-box;margin:5px 0 12px}
+.material-panels{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.material-panel{min-width:0;border:1px solid #c8d9dc;border-radius:10px;padding:12px;background:#f6f9fa}
+.material-panel h3{margin:0 0 7px;font-size:18px;color:#17415b}
+.material-panel.ceiling h3{color:#126b69}
+.material-panel select{width:100%;box-sizing:border-box;margin:4px 0;max-width:100%;min-height:44px}
+.material-panel .settings-grid select{width:auto;flex:1;max-width:100%}
+.material-panel .settings-grid{gap:7px}
+#sharePanel{padding:10px;border:1px solid #cedee0;border-radius:9px;background:#f7f9fa;margin:12px 0}
+#sharePanel label{display:flex;gap:6px;align-items:center;min-height:44px;font-weight:600}
+#sharePanel input{width:22px;height:22px;flex:none}
+.result-card.wall-type .result-hero{background:#17415b!important}
+.result-card.ceiling-type .result-hero{background:#126b69!important}
+.dual-total{background:#eef6f5;border:2px solid #126b69;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:3px;text-align:center;color:#164c4a}
+.dual-total strong{font-size:clamp(42px,13vw,70px);line-height:1.1;font-weight:900;font-variant-numeric:tabular-nums}
+.dual-total small{color:#536573;line-height:1.5}
+.dual-card-note{margin:0;padding:10px;text-align:center;font-size:13px;color:#31515f;background:#f3f7f7}
+@media(min-width:700px){.material-panels{grid-template-columns:repeat(2,minmax(0,1fr))}.material-panels:has(#ceilingMaterial[hidden]){grid-template-columns:minmax(0,1fr)}}
 </style>
-<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.10</small></h1>
+<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.11</small></h1>
 <nav class="step-nav" aria-label="拾い出しの手順">
 <button type="button" id="step1" onclick="goStep(1)" aria-current="step"><span>1</span>図面選択</button>
 <button type="button" id="step2" onclick="goStep(2)" disabled><span>2</span>寸法確認</button>
@@ -178,14 +197,18 @@ h2,h3{line-height:1.4}
 </div><small>写真・PDFは端末内処理。PDF描画・OCRは初回に認識プログラム等の取得が必要です。平らな図面を正面から撮影するかPDFを選択してください。PDFの文字情報がある場合は寸法認識に利用し、画像の場合はOCRを使います。斜め撮影の台形歪みや仕上げ厚は自動補正しません。</small></section>
 <section id="materialSettings">
 <h2 class="step-title">材料・張り方</h2>
+<label for="materialMode">計算方法</label>
+<select id="materialMode" class="material-mode"><option value="separate" selected>壁・天井を別々に設定</option><option value="common">共通サイズ・両方比較（従来方式）</option></select>
+<div class="material-panels"><div class="material-panel" id="wallMaterial">
+<h3 id="wallMaterialTitle">壁の材料</h3>
 <label for="size">板サイズ</label>
 <select id=size>
 <option value=1820>サブロク 910×1820</option>
 <option value=2430>サンパチ 910×2430</option>
-<option value=0>両方比較</option><option value=custom>自由寸法</option>
+<option value=0 id="compareOption">両方比較</option><option value=custom>自由寸法</option>
 </select><br>
 <div id="customBoard" hidden><label>材料幅 mm <input id="boardW" type="number" inputmode="numeric" min="100" max="10000" value="1000" style="width:110px"></label><label>材料長さ mm <input id="boardL" type="number" inputmode="numeric" min="100" max="10000" value="2000" style="width:110px"></label><p id="boardInfo" style="margin:4px 0;font-size:14px"></p></div>
-<details class="fold" id="materialDetail"><summary>壁の高さ・張り方向・重ね枚数</summary>
+<details class="fold" id="materialDetail" open><summary id="materialDetailTitle">壁の高さ・張り方向・重ね枚数</summary>
 <div class="settings-grid"><label>壁の高さ <input id=h type=number value=2400> mm</label>
 <label>張り方向
 <select id=dir>
@@ -193,7 +216,16 @@ h2,h3{line-height:1.4}
 <option value=h>横</option>
 </select></label>
 <label>重ね張り枚数
-<select id=layers><option>1</option><option>2</option></select></label></div></details>
+<select id=layers><option>1</option><option>2</option></select></label></div></details></div>
+<div id="ceilingMaterial" class="material-panel ceiling">
+<h3>天井の材料</h3>
+<label for="ceilingSize">板サイズ</label>
+<select id="ceilingSize"><option value="1820">サブロク 910×1820</option><option value="2430">サンパチ 910×2430</option><option value="custom">自由寸法</option></select>
+<div id="ceilingCustom" hidden><div class="settings-grid"><label>材料幅 mm <input id="ceilingW" type="number" inputmode="numeric" min="100" max="10000" value="1000" style="width:110px"></label><label>材料長さ mm <input id="ceilingL" type="number" inputmode="numeric" min="100" max="10000" value="2000" style="width:110px"></label></div><p id="ceilingInfo" style="margin:4px 0;font-size:14px"></p></div>
+<div class="settings-grid"><label>張り方向 <select id="ceilingDir"><option value="v">縦</option><option value="h">横</option></select></label>
+<label>重ね張り枚数 <select id="ceilingLayers"><option value="1">1</option><option value="2">2</option></select></label></div>
+</div></div>
+<div id="sharePanel"><label><input type="checkbox" id="shareOffcuts">同じサイズ・種類の板の端材を壁と天井で共用</label><small id="shareHint">異なるサイズの板は共用できません。同じ板でも種類・厚みが異なる場合は共用しないでください。</small></div>
 <a id="backToScope" class="section-link" href="#autoBox" hidden>施工範囲の確認に戻る</a>
 </section>
 <section id="manualFaces">
@@ -252,20 +284,21 @@ d.append(b);
 $('faces').append(d)
 })
 }
-function solve(L,W=910){
+function solve(L,W=910,settings=null){
 if(!Number.isInteger(W)||!Number.isInteger(L)||W<100||L<100||W>10000||L>10000)throw Error("材料寸法は100〜10000mmで入力してください。");
-if(F.reduce((n,f)=>n+Math.ceil(f.w/( $('dir').value==='v'?W:L))*Math.ceil(f.l/($('dir').value==='v'?L:W))*Number($('layers').value),0)>6000)throw Error("割付枚数が多すぎます。施工面を分けて計算してください。");
-let P=[],area=0,vert=$('dir').value==='v',roomFrames=new Map(),byRoom=new Map(),shaped=new Set(),sx=vert?W:L,sy=vert?L:W;
+const cutSpec=f=>{let spec=settings&&(f.k==='天井'?settings.ceiling:settings.wall);let vert=(spec?spec.dir:$('dir').value)==='v',layers=Number(spec?spec.layers:$('layers').value);return {sx:vert?W:L,sy:vert?L:W,layers}};
+if(F.reduce((n,f)=>{let {sx,sy,layers}=cutSpec(f);return n+Math.ceil(f.w/sx)*Math.ceil(f.l/sy)*layers},0)>6000)throw Error("割付枚数が多すぎます。施工面を分けて計算してください。");
+let P=[],area=0,roomFrames=new Map(),byRoom=new Map(),shaped=new Set();
 for(let f of F){let key=roomFrameKey(f);if(key){if(!byRoom.has(key))byRoom.set(key,[]);byRoom.get(key).push(f)}}
-for(let [key,faces] of byRoom){let frame=roomShapeFrame(faces);if(!frame)continue;roomFrames.set(key,frame);faces.forEach(f=>shaped.add(f));for(let p of roomShapeCuts(frame,key,sx,sy)){for(let j=0;j<+$('layers').value;j++)P.push({...p,j});area+=p.a*p.b*+$('layers').value}}
+for(let [key,faces] of byRoom){let frame=roomShapeFrame(faces);if(!frame)continue;let {sx,sy,layers}=cutSpec(faces[0]);roomFrames.set(key,frame);faces.forEach(f=>shaped.add(f));for(let p of roomShapeCuts(frame,key,sx,sy)){for(let j=0;j<layers;j++)P.push({...p,j,...(settings?{k:'天井'}:{})});area+=p.a*p.b*layers}}
 for(let f of F){if(shaped.has(f))continue;
-let sx=vert?W:L,sy=vert?L:W;
+let {sx,sy,layers}=cutSpec(f);
 for(let x=0;x<f.w;x+=sx)
 for(let y=0;y<f.l;y+=sy){
 let a=Math.min(sx,f.w-x),b=Math.min(sy,f.l-y);
 if(f.o.some(o=>x>=o[0]&&y>=o[1]&&x+a<=o[0]+o[2]&&y+b<=o[1]+o[3]))continue;
-for(let j=0;j<+$('layers').value;j++)P.push({n:f.n,x,y,a,b,j});
-area+=a*b*+$('layers').value
+for(let j=0;j<layers;j++)P.push({n:f.n,x,y,a,b,j,...(settings?{k:f.k}:{})});
+area+=a*b*layers
 }}
 if(P.length>6000)throw Error('割付枚数が多すぎます。施工面を分けて計算してください。');
 P.sort((a,b)=>b.a*b.b-a.a*a.b);
@@ -292,6 +325,7 @@ if(r.h>b)R.push({id:r.id,x:r.x,y:r.y+b,w:r.w,h:r.h-b})
 return {L,W,B,R,area,roomFrames}
 }
 function calc(){
+if(isSeparate())return calcSeparate();
 let out=$('result');
 out.replaceChildren();
 delete out.dataset.calculated;
@@ -318,6 +352,16 @@ for(let {L,W,label} of boards){
 let solved;try{solved=solve(L,W)}catch(e){let err=document.createElement('p');err.textContent=label+'：'+e.message;cards.append(err);continue}let {B,R,area}=solved,h=document.createElement('h2');
 succeeded.push({L,W,label});resultBoardCard(cards,{L,W,label},solved,wallFaces,ceilingFaces);
 
+appendBoardDetail(detail,{L,W,label},solved);
+}
+resultRoomList(roomHost,rooms,succeeded);
+let note=document.createElement('small');
+note.textContent='開口に完全に入る板のみ省略。部分開口は切欠き前の矩形で計算。下地・目地ずらし・切断代・混用最適化は未対応。発注前に確認。';
+out.append(note);
+if(succeeded.length)out.dataset.calculated='true';else delete out.dataset.calculated;
+}
+function appendBoardDetail(detail,{L,W,label},solved,group=''){
+let {B,R,area}=solved,h=document.createElement('h2');
 h.textContent=label+' '+B.length+'枚（'+W+'×'+L+' mm）';
 detail.append(h);
 let d=document.createElement('p');
@@ -332,32 +376,26 @@ let g=c.getContext('2d');
 g.fillStyle='#ddd';
 g.fillRect(0,0,c.width,c.height);
 ps.forEach((p,j)=>{
-g.fillStyle='#b6dfd7';
+g.fillStyle=group&&p.k==='壁'?'#b6d4e6':'#b6dfd7';
 g.fillRect(p.cx*ratio,p.cy*ratio,p.cw*ratio,p.ch*ratio);
 g.strokeRect(p.cx*ratio,p.cy*ratio,p.cw*ratio,p.ch*ratio);
 g.fillStyle='#123';
 g.fillText(String(j+1),p.cx*ratio+3,p.cy*ratio+12);
-rows.push([W,L,i+1,p.n,p.x,p.y,p.a,p.b,p.j+1])
+rows.push([W,L,i+1,p.n,p.x,p.y,p.a,p.b,p.j+1,...(group?[p.k||group,group]:[])])
 });
 let t=document.createElement('p');
-t.textContent='板 '+(i+1)+'：'+ps.map((p,j)=>(j+1)+'. '+p.n+' '+p.a+'×'+p.b).join(' / ');
+t.textContent=(group?group+' ':'')+'板 '+(i+1)+'：'+ps.map((p,j)=>(j+1)+'. '+(group&&p.k?p.k+'：':'')+p.n+' '+p.a+'×'+p.b).join(' / ');
 detail.append(t,c)
 });
 let t=document.createElement('p');
 t.textContent='残材：'+R.map(r=>'板'+(r.id+1)+' '+r.w+'×'+r.h).join('、');
 detail.append(t)
 }
-resultRoomList(roomHost,rooms,succeeded);
-let note=document.createElement('small');
-note.textContent='開口に完全に入る板のみ省略。部分開口は切欠き前の矩形で計算。下地・目地ずらし・切断代・混用最適化は未対応。発注前に確認。';
-out.append(note);
-if(succeeded.length)out.dataset.calculated='true';else delete out.dataset.calculated;
-}
 function resultMetric(host,label,value){let d=document.createElement('div');d.className='result-metric';let t=document.createElement('small');t.textContent=label;let n=document.createElement('strong');n.textContent=value;d.append(t,n);host.append(d)}
 function quantityCard(b,count,preview=false){
  let card=document.createElement('article');card.className='result-card';
  let hero=document.createElement('div');hero.className='result-hero';
- let title=document.createElement('h3');title.textContent=b.label+'｜'+(preview?'概算の合計枚数（未確定）':'必要ボード合計枚数');hero.append(title);
+ let title=document.createElement('h3');title.textContent=b.label+'｜'+(b.quantityLabel||(preview?'概算の合計枚数（未確定）':'必要ボード合計枚数'));hero.append(title);
  let num=document.createElement('div');num.className='result-number'+(String(count).length>=4?' is-long':'');num.textContent=String(count);let unit=document.createElement('span');unit.textContent='枚';num.append(unit);hero.append(num);
  let dimensions=document.createElement('div');dimensions.className='result-size';dimensions.textContent=b.W+' × '+b.L+' mm';hero.append(dimensions);card.append(hero);return card;
 }
@@ -368,6 +406,46 @@ function resultBoardCard(host,b,solved,walls,ceilings){
  for(let [label,value] of [['壁だけで計算',fmt(roomCount(walls,b))],['天井だけで計算',fmt(roomCount(ceilings,b))],['未使用端材率',(100*(1-solved.area/(solved.B.length*b.W*b.L||1))).toFixed(1)+'%']]){
  let line=document.createElement('div'),left=document.createElement('span'),right=document.createElement('strong');left.textContent=label;right.textContent=value;line.append(left,right);breakdown.append(line)}
  let note=document.createElement('small');note.textContent='合計枚数は壁・天井の端材を共用した結果です。壁・天井の単独枚数を足した数とは異なる場合があります。';breakdown.append(note);card.append(breakdown);host.append(card)
+}
+function dualCalculation(faces){
+ let {wall,ceiling,shared,error}=materialPlan();if(error)return {error};
+ let wf=faces.filter(f=>f.k==='壁'),cf=faces.filter(f=>f.k==='天井');
+ try{
+  let w=roomSolve(wf,wall),c=roomSolve(cf,ceiling);
+  let common=null;if(shared){try{common=roomSolve(faces,{...wall,label:'壁・天井 共用 '+wall.materialLabel})}catch(e){if(!String(e.message).includes('割付枚数が多すぎます'))throw e}}
+  // Greedy packing is not guaranteed optimal: never request more stock merely for enabling sharing.
+  if(shared&&(!common||common.B.length>w.B.length+c.B.length))common={L:wall.L,W:wall.W,B:[...w.B,...c.B],R:[...w.R,...c.R.map(r=>({...r,id:r.id+w.B.length}))],area:w.area+c.area,roomFrames:new Map([...w.roomFrames,...c.roomFrames])};
+  return {wall,ceiling,w,c,common,total:common?common.B.length:w.B.length+c.B.length};
+ }catch(e){return {error:e.message}}
+}
+function renderDualCards(host,d,preview=false){
+ if(d.error){let err=document.createElement('p');err.className='preview-error';err.textContent=d.error;host.append(err);return false}
+ let cards=document.createElement('div');cards.className='result-cards is-comparison';host.append(cards);
+ for(let [b,solved,type] of [[d.wall,d.w,'wall'],[d.ceiling,d.c,'ceiling']]){
+  let title=d.common?(preview?'概算の単独枚数（共用前）':'単独枚数（共用前）'):(preview?'概算必要枚数（未確定）':'必要枚数');
+  let card=quantityCard({...b,quantityLabel:title},solved.B.length,preview);card.className+=' '+type+'-type';
+  let info=document.createElement('p');info.className='dual-card-note';let spec=type==='wall'?b.settings.wall:b.settings.ceiling;info.textContent='張り方向：'+(spec.dir==='v'?'縦':'横')+' ／ '+spec.layers+'層';card.append(info);cards.append(card);
+ }
+ let total=document.createElement('div');total.className='dual-total';total.dataset.shared=d.common?'true':'false';
+ let label=document.createElement('span');label.textContent=(preview?'概算・':'')+(d.common?'共用後の総必要枚数':'壁＋天井の総必要枚数');let n=document.createElement('strong');n.textContent=d.total+' 枚';total.append(label,n);
+ let note=document.createElement('small');note.textContent=d.common?'同じ原板の端材共用を考慮した枚数です。別々の割付の方が少なければそちらを採用します。上の単独枚数は足しません。':'壁・天井の端材を別々に再利用した枚数です。サイズ・種類別に発注してください。';total.append(note);host.append(total);return true
+}
+function calcSeparate(){
+ let out=$('result');out.replaceChildren();delete out.dataset.calculated;rows=[];
+ if(!F.length){out.textContent='施工面を追加してください';return}
+ let head=document.createElement('h2');head.className='step-title';head.textContent='4. 計算結果';out.append(head);
+ let overview=document.createElement('div');overview.className='result-overview';out.append(overview);
+ let d=dualCalculation(F);if(!renderDualCards(overview,d))return;
+ let metrics=document.createElement('div');metrics.className='result-metrics';overview.append(metrics);
+ let rooms=resultRoomGroups(),walls=F.filter(f=>f.k==='壁'),ceilings=F.filter(f=>f.k==='天井');
+ resultMetric(metrics,'壁の面積（開口控除前）',roomArea(walls).toFixed(2)+' ㎡');resultMetric(metrics,'天井の面積（開口控除前）',roomArea(ceilings).toFixed(2)+' ㎡');resultMetric(metrics,'自動認識・確定した部屋',rooms.length+' 部屋');resultMetric(metrics,'確定した施工面',F.length+' 面');
+ let note=document.createElement('small');note.textContent='面積は重ね張り・開口控除前。手入力の天井は部屋数に含めません。発注前に原図と現場を確認してください。';overview.append(note);
+ let csv=document.createElement('button');csv.type='button';csv.textContent='CSV出力';csv.onclick=download;overview.append(csv);
+ let roomsHost=document.createElement('div');out.append(roomsHost);resultRoomList(roomsHost,rooms,[d.ceiling]);
+ let detail=document.createElement('details');detail.className='fold';let summary=document.createElement('summary');summary.textContent=d.common?'共用原板の割り付け図・残材（壁・天井別の切出し）':'壁・天井別の割り付け図・残材を見る';detail.append(summary);out.append(detail);
+ if(d.common){let legend=document.createElement('small');legend.textContent='青色＝壁の切出し、緑色＝天井の切出し。原板は共用しているため個別に足さないでください。';detail.append(legend);appendBoardDetail(detail,{...d.wall,label:'壁・天井 共用 '+d.wall.materialLabel},d.common,'共用');}
+ else{for(let [b,solved,kind] of [[d.wall,d.w,'壁'],[d.ceiling,d.c,'天井']]){let fold=document.createElement('details');fold.className='fold';let summary=document.createElement('summary');summary.textContent=kind+'の原板 '+solved.B.length+'枚｜'+b.materialLabel;fold.append(summary);detail.append(fold);appendBoardDetail(fold,b,solved,kind)}}
+ let caution=document.createElement('small');caution.textContent='開口に完全に入る板のみ省略。部分開口は切欠き前の矩形で計算。下地・目地ずらし・切断代は未対応。発注前に確認。';out.append(caution);out.dataset.calculated='true'
 }
 function resultRoomGroups(){
  let groups=new Map();for(let f of F){let key=roomFrameKey(f);if(!key)continue;if(!groups.has(key))groups.set(key,{name:f.n.replace(/ T\d+$/,'')||f.roomName,faces:[]});groups.get(key).faces.push(f)}return [...groups.values()]
@@ -382,7 +460,7 @@ function resultRoomList(host,groups,boards){
 }
 function download(){
 if(!rows.length){alert('先に計算してください');return}
-let csv='\ufeff'+[['板幅','板長','板番号','施工面','X','Y','幅','高さ','層'],...rows].map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\n');
+let csv='\ufeff'+[['板幅','板長','板番号','施工面','X','Y','幅','高さ','層',...(rows[0].length>9?['施工区分','原板グループ']:[])],...rows].map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\n');
 let a=document.createElement('a');
 a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
 a.download='board.csv';
@@ -646,7 +724,7 @@ function roomShapeCuts(frame,key,sx,sy){
  }
  return result
 }
-function roomSolve(faces,b){let saved=F;try{F=faces;return solve(b.L,b.W)}finally{F=saved}}
+function roomSolve(faces,b){let saved=F;try{F=faces;return solve(b.L,b.W,b.settings||null)}finally{F=saved}}
 function roomCount(faces,b){try{return faces.length?roomSolve(faces,b).B.length:0}catch(e){return null}}
 function roomArea(faces){return faces.reduce((s,f)=>s+f.w*f.l,0)/1e6}
 function roomLayout(host,faces,b){
@@ -673,7 +751,7 @@ function roomLayout(host,faces,b){
 }
 function renderRooms(out){
  let box=$('roomPanel');box.replaceChildren();let groups=roomGroups();if(!groups.length)return;
- let boards=boardOptions(),ceils=out.filter(f=>f.k==='天井'),heading=document.createElement('h3');heading.textContent='部屋別の天井拾い出し';box.append(heading);
+ let boards=ceilingBoardOptions(),ceils=out.filter(f=>f.k==='天井'),heading=document.createElement('h3');heading.textContent='部屋別の天井拾い出し';box.append(heading);
  let note=document.createElement('small');note.textContent='色で部屋を区別。「部屋 分割」「部屋 結合」「部屋 L型・多角形」で修正できます。面積は開口控除前の推定境界による概算（内法・壁厚は要確認）。枚数は現在の張り方向・重ね枚数による概算。';box.append(note);
  const groupFaces=new Map();for(let f of ceils){if(!groupFaces.has(f.roomId))groupFaces.set(f.roomId,[]);groupFaces.get(f.roomId).push(f)}
  let byBoard=boards.map(b=>({b,total:roomCount(ceils,b),sum:0,valid:true}));
@@ -958,6 +1036,7 @@ function buildAutoFaces(){roomEnsure();let out=[],invalid=0;for(let [i,r] of aut
 function updateAutoSummary(){
  if(!autoReady)return;
  let {out,invalid}=buildAutoFaces();
+ if(isSeparate()){renderDualPreview(out,invalid);renderRooms(out);return}
  let area=k=>out.filter(f=>f.k===k).reduce((s,f)=>s+f.w*f.l,0)/1e6,wall=area('壁'),ceiling=area('天井');
  let saved=F,counts=[],options=boardOptions(true);
  try{F=out;for(let b of options){try{counts.push({b,n:out.length?solve(b.L,b.W).B.length:0})}catch(e){counts.push({b,error:e.message})}}}finally{F=saved}
@@ -970,6 +1049,15 @@ function updateAutoSummary(){
  for(let c of counts){if(c.error){let err=document.createElement('p');err.className='preview-error';err.textContent=c.b.label+'：'+c.error;cards.append(err)}else cards.append(quantityCard(c.b,c.n,true))}
  let a=document.createElement('div');a.className='preview-area';a.textContent='壁 '+wall.toFixed(2)+'㎡／天井 '+ceiling.toFixed(2)+'㎡（開口控除前）';box.append(a);
  let note=document.createElement('small');note.textContent='未検出の壁・天井、開口、原図の実寸を確認してから施工範囲を確定してください。確定結果には取り込み済みの別ページ・手入力も含まれます。';box.append(note);renderRooms(out)
+}
+function renderDualPreview(faces,invalid){
+ let box=$('autoSummary');box.replaceChildren();
+ let title=document.createElement('h3');title.className='preview-heading';title.textContent='この図面の壁・天井別 概算枚数';box.append(title);
+ let link=document.createElement('a');link.className='section-link';link.href='#materialSettings';link.textContent='壁・天井の板サイズ・張り方を変更';box.append(link);
+ let intro=document.createElement('p');intro.className='preview-context';intro.textContent='この図面で選択中の施工範囲による概算（未確定）です。確定後は別ページ・手入力も集計します。';box.append(intro);
+ if(invalid){let warning=document.createElement('p');warning.className='preview-warning';warning.textContent='寸法未入力・無効 '+invalid+'件（下の枚数に未反映）。候補一覧で修正してください。';box.append(warning)}
+ renderDualCards(box,dualCalculation(faces),true);
+ let area=document.createElement('div');area.className='preview-area';area.textContent='壁 '+roomArea(faces.filter(f=>f.k==='壁')).toFixed(2)+'㎡／天井 '+roomArea(faces.filter(f=>f.k==='天井')).toFixed(2)+'㎡（開口控除前）';box.append(area)
 }
 function confirmAuto(){const {out,invalid}=buildAutoFaces();if(invalid){alert('選択中の候補に未入力・無効な寸法があります');$('autoDetail').open=true;$('autoDetail').scrollIntoView({behavior:'smooth'});return}if(!out.length){alert('候補を選択してください');return}editSyncImported=true;replaceImportedFaces(out);show();calc();$('result').scrollIntoView({behavior:'smooth'});$('autoStatus').textContent='確認した候補を施工面に取り込みました（'+out.length+'面）。'}
 
@@ -1184,7 +1272,41 @@ for(let r of dimAccepted){if(r.axis!==axis)continue;let ends=r.points.map(p=>p[a
 
 <script>
 function boardOptions(summary=false){const fixed=[{W:910,L:1820,label:'サブロク'},{W:910,L:2430,label:'サンパチ'}],v=$('size').value;if(v==='custom'){const W=Number($('boardW').value),L=Number($('boardL').value);return Number.isInteger(W)&&Number.isInteger(L)&&W>=100&&W<=10000&&L>=100&&L<=10000?[{W,L,label:'自由寸法 '+W+'×'+L}]:[]}return summary||v==='0'?fixed:fixed.filter(b=>String(b.L)===v)}
-function boardChanged(){let custom=$('size').value==='custom';$('customBoard').hidden=!custom;let b=boardOptions()[0];$('boardInfo').textContent=b?'材料1枚 '+(b.W*b.L/1e6).toFixed(3)+'㎡':'材料寸法は100〜10000mmの整数で入力';updateAutoSummary();if(F.length)calc()}
+function isSeparate(){return $('materialMode').value==='separate'}
+function separateSize(kind){
+ let ceiling=kind==='天井',v=$(ceiling?'ceilingSize':'size').value,W=910,L=Number(v),materialLabel=v==='1820'?'サブロク':v==='2430'?'サンパチ':'';
+ if(v==='custom'){W=Number($(ceiling?'ceilingW':'boardW').value);L=Number($(ceiling?'ceilingL':'boardL').value);materialLabel='自由寸法'}
+ if(!materialLabel||!Number.isInteger(W)||!Number.isInteger(L)||W<100||L<100||W>10000||L>10000)return null;
+ return {W,L,materialLabel,label:kind+' '+materialLabel}
+}
+function materialPlan(){
+ let wall=separateSize('壁'),ceiling=separateSize('天井');
+ if(!wall||!ceiling)return {error:(!wall?'壁':'天井')+'の材料寸法を確認してください（100〜10000mmの整数）。'};
+ let settings={wall:{dir:$('dir').value,layers:Number($('layers').value)},ceiling:{dir:$('ceilingDir').value,layers:Number($('ceilingLayers').value)}};
+ wall.settings=settings;ceiling.settings=settings;
+ let shared=!!$('shareOffcuts').checked&&wall.W===ceiling.W&&wall.L===ceiling.L;
+ return {wall,ceiling,shared}
+}
+function ceilingBoardOptions(){
+ if(!isSeparate())return boardOptions();
+ let b=separateSize('天井');if(!b)return [];
+ b.settings={ceiling:{dir:$('ceilingDir').value,layers:Number($('ceilingLayers').value)}};
+ return [b]
+}
+function boardChanged(){
+ let separate=isSeparate();$('ceilingMaterial').hidden=!separate;$('sharePanel').hidden=!separate;$('compareOption').disabled=separate;$('compareOption').hidden=separate;
+ if(separate&&$('size').value==='0')$('size').value='1820';
+ $('wallMaterialTitle').textContent=separate?'壁の材料':'共通の材料';
+ $('materialDetailTitle').textContent=separate?'壁の高さ・張り方向・重ね枚数':'壁の高さ・共通の張り方向・重ね枚数';
+ let wc=$('size').value==='custom';$('customBoard').hidden=!wc;
+ $('ceilingCustom').hidden=$('ceilingSize').value!=='custom';
+ let w=separate?separateSize('壁'):boardOptions()[0],c=separateSize('天井');
+ $('boardInfo').textContent=w?'材料1枚 '+(w.W*w.L/1e6).toFixed(3)+'㎡':'材料寸法は100〜10000mmの整数で入力';
+ $('ceilingInfo').textContent=c?'材料1枚 '+(c.W*c.L/1e6).toFixed(3)+'㎡':'材料寸法は100〜10000mmの整数で入力';
+ let compatible=!!(separate&&w&&c&&w.W===c.W&&w.L===c.L);$('shareOffcuts').disabled=!compatible;if(!compatible)$('shareOffcuts').checked=false;
+ $('shareHint').textContent=compatible?'同じサイズでも、種類・厚みが同じ場合だけ共用を選択してください。':'異なるサイズ、または無効な寸法の板は共用できません。';
+ updateAutoSummary();if(F.length)calc()
+}
 let editMode='',editPoints=[],editTarget=null,editHistory=[],editSyncImported=false;
 function editButtons(){document.querySelectorAll('[data-edit]').forEach(b=>{b.style.background=b.dataset.edit===editMode?'#17415b':'#126b69';b.setAttribute('aria-pressed',String(b.dataset.edit===editMode))});$('editOpening').hidden=editMode!=='opening';$('roomPolygonTools').hidden=editMode!=='roomPolygon';$('roomPolyBack').disabled=editPoints.length<1;$('roomPolyDone').disabled=editPoints.length<3;$('editUndo').disabled=!editHistory.length;let mv=$('editMove');mv.style.background=!editMode&&planMode==='move'?'#17415b':'#126b69'}
 function editSay(s){$('editStatus').textContent=s;msg(s)}
@@ -1264,7 +1386,7 @@ if(['toggleWall','toggleCeiling','faces'].includes(mode)){let hit=editClosest(p,
 if(mode==='cutWall'||mode==='opening'){if(!editPoints.length){let hit=editClosest(p,'wall');if(!hit){editSay('施工対象の壁線上を選んでください。');return}editTarget=hit.i;let a=editProject(p,hit.r.geom);editPoints=[a];editSay('1点目を指定しました。同じ壁上の2点目を指定してください。');renderPlan();return}let r=autoRows[editTarget];if(!r||!r.selected||!r.geom){editPoints=[];editTarget=null;return}let t=editProject(p,r.geom),a=Math.min(t.t,editPoints[0].t),b=Math.max(t.t,editPoints[0].t);if(t.d>editTolerance()||(b-a)*r.w<1){editSay('同じ壁上の離れた2点を指定してください。');return}if(mode==='opening'){let h=Number($('editOH').value),y=Number($('editOY').value),l=Number(r.height||$('h').value),x=Math.round(a*r.w),w=Math.round(b*r.w)-x;if(!(h>0&&y>=0&&h+y<=l&&w>0)){editSay('開口の高さ・下端高さが壁の高さを超えています。');return}editSave();r.opening+=(r.opening.trim()?';':'')+[x,y,w,h].join(',');editFinish('開口 幅 '+w+' × 高さ '+h+' mm を追加しました。部分開口は切欠き前の板で計算します。')}else{editSave();let parts=[[0,a,true],[a,b,false],[b,1,true]].map(([aa,bb,s])=>editWallPiece(r,aa,bb,s)).filter(Boolean);autoRows.splice(editTarget,1,...parts);editFinish('壁の区間 '+Math.round(b*r.w-a*r.w)+' mm を除外しました。')}return}
 if(!editPoints.length){editPoints=[p];editSay('1点目を指定しました。2点目を指定してください。');renderPlan();return}let a=editPoints[0],b=p,dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y);if(mode==='addWall'){let w=Math.round(Math.hypot(dx*planScale.x,dy*planScale.y));if(w<1){editSay('離れた2点を指定してください。');return}editSave();autoRows.push({kind:'wall',selected:true,ext:false,added:true,w,height:null,faces:1,opening:'',geom:{x1:a.x,y1:a.y,x2:b.x,y2:b.y}});editFinish('壁 '+w+' mm を追加しました（初期設定：片面）。');return}if(dx*planScale.x<1||dy*planScale.y<1){editSay('長方形の離れた対角2点を指定してください。');return}let box={x1:Math.min(a.x,b.x),x2:Math.max(a.x,b.x),y1:Math.min(a.y,b.y),y2:Math.max(a.y,b.y)};if(mode==='roomBox'){if(!autoRows.some(r=>r.selected&&r.kind==='ceiling'&&r.geom&&Math.min(r.geom.x2,box.x2)>Math.max(r.geom.x1,box.x1)&&Math.min(r.geom.y2,box.y2)>Math.max(r.geom.y1,box.y1))){editSay('指定範囲に天井候補がありません。');editPoints=[];renderPlan();return}editSave();let room={...newRoom(),roomStair:false};let n=roomCarveRect(box,room);editFinish(n?'指定範囲を '+room.roomName+' として独立させました。部屋名を変更できます。':'範囲を確認してください。');return}if(mode==='addCeiling'){editSave();autoRows.push({kind:'ceiling',selected:true,added:true,w:Math.round(dx*planScale.x),height:Math.round(dy*planScale.y),faces:1,opening:'',geom:box});editFinish('天井範囲を追加しました。重複範囲がないか確認してください。');return}if(mode==='cutCeiling'){let changed=0,next=[];for(let r of autoRows){if(r.kind!=='ceiling'||!r.selected||!r.geom){next.push(r);continue}let q=r.geom,c={x1:Math.max(q.x1,box.x1),x2:Math.min(q.x2,box.x2),y1:Math.max(q.y1,box.y1),y2:Math.min(q.y2,box.y2)};if(c.x1>=c.x2||c.y1>=c.y2){next.push(r);continue}changed++;let rects=[{x1:q.x1,x2:q.x2,y1:q.y1,y2:c.y1},{x1:q.x1,x2:q.x2,y1:c.y2,y2:q.y2},{x1:q.x1,x2:c.x1,y1:c.y1,y2:c.y2},{x1:c.x2,x2:q.x2,y1:c.y1,y2:c.y2},c];rects.forEach((z,i)=>{if(z.x2>z.x1&&z.y2>z.y1){let piece=editCeilPiece(r,z,i!==4);if(piece)next.push(piece)}})}if(!changed){editPoints=[];editSay('指定範囲に施工対象の天井がありません。');renderPlan();return}editSave();autoRows=next;editFinish('天井 '+changed+' 区画の指定範囲を除外しました。');return}}
 function drawEdits(g){if(!planSource)return;g.save();let lw=Math.max(4,planCanvasEl.width/360);g.lineWidth=lw;for(let [i,r] of autoRows.entries()){if(!r.geom)continue;let q=r.geom;if(!r.selected){g.strokeStyle='#e4313c';g.setLineDash([lw*2,lw]);if(r.kind==='wall'){g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke()}else{g.fillStyle='rgba(228,49,60,.12)';g.fillRect(q.x1,q.y1,q.x2-q.x1,q.y2-q.y1);g.strokeRect(q.x1,q.y1,q.x2-q.x1,q.y2-q.y1)}g.setLineDash([]);g.font='bold '+Math.max(14,planCanvasEl.width/105)+'px sans-serif';g.fillStyle='#e4313c';g.fillText('除外 '+(r.kind==='wall'?'W':'T')+(i+1),(q.x1+q.x2)/2,(q.y1+q.y2)/2);continue}if(r.kind==='wall'){if(r.added){g.strokeStyle='#2479dc';g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke()}if(r.w>0&&r.opening){g.strokeStyle='#bb2a9c';g.setLineDash([lw,lw]);for(let a of r.opening.split(';').map(v=>v.split(',').map(Number))){if(a.length!==4||a.some(v=>!Number.isFinite(v)))continue;let t=Math.max(0,Math.min(1,a[0]/r.w)),u=Math.max(0,Math.min(1,(a[0]+a[2])/r.w));g.beginPath();g.moveTo(q.x1+(q.x2-q.x1)*t,q.y1+(q.y2-q.y1)*t);g.lineTo(q.x1+(q.x2-q.x1)*u,q.y1+(q.y2-q.y1)*u);g.stroke()}g.setLineDash([])}}}if(editPoints.length){if(editMode==='roomPolygon'){g.strokeStyle='#e4313c';g.lineWidth=lw*1.6;g.beginPath();editPoints.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();if(editPoints.length>=3){let p=editPoints[0],q=editPoints[editPoints.length-1];g.setLineDash([lw*2,lw]);g.beginPath();g.moveTo(q.x,q.y);g.lineTo(p.x,p.y);g.stroke();g.setLineDash([])}for(let [i,p] of editPoints.entries()){g.fillStyle='#e4313c';g.beginPath();g.arc(p.x,p.y,lw*1.7,0,Math.PI*2);g.fill();g.fillStyle='white';g.font='bold '+Math.max(14,lw*3)+'px sans-serif';g.fillText(String(i+1),p.x+lw*2,p.y-lw*2)}}else{let p=editPoints[0];g.fillStyle='#ef334a';g.beginPath();g.arc(p.x,p.y,lw*2,0,Math.PI*2);g.fill()}}g.restore()}
-for(let id of ['h','layers','dir','size','boardW','boardL'])$(id).addEventListener('change',boardChanged);boardChanged();editButtons();
+for(let id of ['h','layers','dir','size','boardW','boardL','materialMode','ceilingSize','ceilingW','ceilingL','ceilingDir','ceilingLayers','shareOffcuts'])$(id).addEventListener('change',boardChanged);boardChanged();editButtons();
 </script>
 <script>
 function goStep(n){
@@ -1285,7 +1407,7 @@ function refreshSteps(){
  const preview=reviewing&&!!$('autoSummary').querySelector('.result-card');
  const showPreview=preview&&(pending||!ready);
  $('resultJump').hidden=!ready&&!showPreview;
- if(ready||showPreview){let counts=[...$(showPreview?'autoSummary':'result').querySelectorAll('.result-card')].map(c=>c.querySelector('h3').textContent.split('｜')[0]+' '+c.querySelector('.result-number').textContent);let button=$('resultJumpButton');button.dataset.view=showPreview?'preview':'result';button.textContent=(showPreview?'概算（未確定）：':pending?'確定済みの結果：':'合計枚数：')+counts.join(' ／ ')}
+ if(ready||showPreview){let counts=[...$(showPreview?'autoSummary':'result').querySelectorAll('.result-card')].map(c=>c.querySelector('h3').textContent.split('｜')[0]+' '+c.querySelector('.result-number').textContent);let button=$('resultJumpButton');button.dataset.view=showPreview?'preview':'result';let total=$(showPreview?'autoSummary':'result').querySelector('.dual-total');let value=total&&total.querySelector('strong');button.textContent=(showPreview?'概算（未確定）：':pending?'確定済みの結果：':'合計枚数：')+(value?value.textContent+(total.dataset.shared==='true'?'（共用後）':' ／ '+counts.map(v=>v.replace(/^(壁|天井) (サブロク|サンパチ|自由寸法) /,'$1 ')).join(' ／ ')):counts.join(' ／ '))}
 }
 function showQuantityResult(){if($('resultJumpButton').dataset.view==='preview'&&!$('autoBox').hidden){$('autoSummary').scrollIntoView({behavior:'smooth',block:'start'})}else goStep(4)}
 const stepObserver=new MutationObserver(refreshSteps);
