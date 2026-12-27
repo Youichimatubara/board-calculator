@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>石膏ボード拾い出し Ver.7</title>
+<title>石膏ボード拾い出し Ver.8</title>
 <style>
 body{font:16px system-ui;background:#eef2f5;color:#172b39;max-width:800px;margin:auto;padding:16px}
 section{background:white;border-radius:12px;padding:16px;margin:12px 0}
@@ -37,15 +37,63 @@ small{color:#536573}
 #manualCalibration .manual-controls label{flex:0 0 100%}
 #calStatus{font-size:14px;color:#126b69;font-weight:bold;overflow-wrap:anywhere}
 @media(max-width:440px){.plan-file-actions{gap:6px}.plan-file-action{font-size:15px;min-height:82px}.plan-file-action span{font-size:12px}#dimensionPanel{padding:10px}#dimensionPanel .primary-action{font-size:17px;min-height:54px}#manualCalibration{padding:8px}}
+/* Ver.8: task navigation and result-first hierarchy */
+:root{--ink:#172b39;--accent:#126b69;--muted:#536573}
+body{padding:clamp(10px,3vw,20px);padding-bottom:112px;line-height:1.55}
+h1{font-size:clamp(23px,5vw,30px);line-height:1.3;margin:8px 0 14px}
+section{scroll-margin-top:12px}
+h2,h3{line-height:1.4}
+.step-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 12px}
+.step-nav button{min-width:0;max-width:100%;margin:0;padding:8px 3px;min-height:72px;background:white;color:#31515f;border:1px solid #b8c9cc;font-size:13px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
+.step-nav button span{display:block;font-size:18px;margin-bottom:4px}
+.step-nav button[aria-current="step"]{background:#126b69;color:white;border-color:#126b69}
+.step-nav button:disabled{color:#667783;background:#e7ecef;border-color:#d7dfe1;opacity:1}
+.step-title{font-size:20px;margin:0 0 8px}
+.step-help{font-size:14px;color:var(--muted);margin:5px 0 12px}
+.action-main{display:block;width:100%;max-width:100%;min-height:52px;margin:12px 0 6px;box-sizing:border-box;font-size:17px;font-weight:700;background:#126b69;border-radius:9px}
+.section-link{display:block;text-align:center;color:#126b69;font-weight:700;padding:10px}
+.fold{border:1px solid #d4e0e2;background:#f7f9fa;border-radius:9px;padding:10px;margin:10px 0;min-width:0}
+.fold>summary{cursor:pointer;font-weight:700;min-height:44px;box-sizing:border-box;padding:9px 0}
+.settings-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.settings-grid label{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.settings-grid input,.settings-grid select{min-width:0;box-sizing:border-box;margin:2px;max-width:100%;min-height:44px}
+#materialSettings #size{width:100%;box-sizing:border-box;max-width:100%;min-height:48px;margin:5px 0}
+#result{border:2px solid #126b69;overflow-wrap:anywhere}
+.result-overview{display:grid;gap:10px}
+.result-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+.result-card{min-width:0;background:#104e4c;color:white;border-radius:12px;padding:14px 12px}
+.result-card h3{font-size:16px;margin:0;color:#fff}
+.result-number{font-size:clamp(38px,9vw,58px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.18;margin:6px 0 12px}
+.result-number span{font-size:19px;font-weight:600;margin-left:4px}
+.result-breakdown{border-top:1px solid #508681;padding-top:8px;font-size:14px}
+.result-breakdown div{display:flex;justify-content:space-between;gap:8px}
+.result-breakdown small{display:block;color:#e1f0ed;margin-top:7px;font-size:12px}
+.result-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.result-metric{background:#eef6f5;padding:10px;border-radius:8px}
+.result-metric strong{display:block;font-size:21px;color:#164c4a}
+.result-room{border-bottom:1px solid #dce6e6;padding:10px 0;overflow-wrap:anywhere}
+#result .fold canvas{display:block;max-width:100%;height:auto}
+#resultJump{position:fixed;z-index:15;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #b8c9cc;padding:7px max(12px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));box-shadow:0 -3px 12px #172b3912}
+#resultJump button{display:block;width:100%;max-width:760px;margin:auto;min-height:48px;font-weight:700;font-size:16px}
+[hidden]{display:none!important}
+@media(max-width:440px){section{padding:12px} .step-nav button{font-size:12px} .step-nav button span{font-size:17px} #result .result-card{padding:12px}}
 </style>
-<h1>石膏ボード拾い出し</h1>
-<section>
-<h2 class="plan-start-title">図面の寸法から自動拾い出し</h2>
+<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.8</small></h1>
+<nav class="step-nav" aria-label="拾い出しの手順">
+<button type="button" id="step1" onclick="goStep(1)" aria-current="step"><span>1</span>図面選択</button>
+<button type="button" id="step2" onclick="goStep(2)" disabled><span>2</span>寸法確認</button>
+<button type="button" id="step3" onclick="goStep(3)" disabled><span>3</span>施工範囲</button>
+<button type="button" id="step4" onclick="goStep(4)"><span>4</span>計算結果</button>
+</nav>
+<section id="planStart">
+<h2 class="plan-start-title">1. 図面を選択</h2>
+<p class="step-help">写真・PDFから読み取るか、カメラで撮影してください。</p>
 <div class="plan-file-actions">
 <label class="plan-file-action" for="planCam">カメラで撮影<input id="planCam" type="file" accept="image/*" capture="environment" onchange="planSelected(this)"></label>
 <label class="plan-file-action" for="planFile">写真・PDFを選択<span>JPG・PNG・PDFなど</span><input id="planFile" type="file" accept="image/*,application/pdf" onchange="planSelected(this)"></label>
 </div>
 <p id="planFileStatus" role="status" aria-live="polite">図面を読み込むと、印字された寸法を自動認識できます。</p>
+<a class="section-link" href="#manualFaces" onclick="$('manualEntry').open=true">寸法を手入力する場合はこちら</a>
 <div id="pdfPanel" hidden style="background:#eef6f6;border:1px solid #a3d5cf;padding:10px;border-radius:8px;margin:8px 0">
 <strong>PDFページ選択</strong>
 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-top:4px">
@@ -56,7 +104,7 @@ small{color:#536573}
 <small>確定した施工面は別ページへ移っても保持し、同じページの取り込みだけを更新します。</small></div>
 <div id="planWork" hidden>
 <section id="dimensionPanel" aria-label="図面の寸法自動認識">
-<h3>寸法の読み取り</h3>
+<h3>2. 寸法を確認</h3>
 <small>写真の数字やPDFの文字データから、横・縦の寸法を読み取ります。基準点を押す必要はありません。</small>
 <button class="primary-action" id="dimScan" type="button" onclick="scanDimensions()">図面の寸法を自動認識</button>
 <p id="dimStatus" role="status" aria-live="polite" style="font-size:14px;margin:6px 0">図面を読み込んでから実行してください。</p>
@@ -65,7 +113,7 @@ small{color:#536573}
 <small>紫の番号と拡大画像を原図で確認し、正しい寸法だけチェックしてください。数字を修正でき、横・縦それぞれ1件以上必要です。「要確認」は異なる認識結果がある候補です。</small>
 <div id="dimRows" style="max-height:65vh;overflow:auto"></div>
 <p id="dimCheck" role="status" style="font-weight:bold;font-size:14px"></p>
-<button class="primary-action" type="button" id="dimApply" onclick="applyDimensions()" disabled>確認した寸法で壁・天井を自動計算</button>
+<button class="primary-action" type="button" id="dimApply" onclick="if(applyDimensions())goStep(3)" disabled>確認した寸法で施工範囲を検出</button>
 <small>既存の自動候補を再計算します。原図・内法・開口を確認してから使用してください。</small>
 </div>
 </section>
@@ -84,56 +132,63 @@ small{color:#536573}
 </details>
 <div style="display:flex;align-items:center;flex-wrap:wrap"><label>拡大 <input id="planZoom" type="range" min="1" max="6" step="0.05" value="1" oninput="setZoom()"></label><span id="zoomLabel">1×</span><button type="button" onclick="rotateDrawing()">90°回転</button></div>
 <div style="background:#edf6f5;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px;color:#164c4a"><strong>操作：</strong> 1本指でスライド＝標準スクロール、0.3秒長押し＝4倍ルーペ、指を離す＝点確定、2本指＝拡大・縮小。<br><button id="precisionButton" type="button" aria-pressed="false" onclick="armPrecision()" style="font-size:14px">精密指定（補助）</button><small> 長押し調整が難しい場合に次の1点だけ固定します。</small></div><div id="planLoupe" hidden aria-hidden="true" style="position:fixed;pointer-events:none;z-index:10000;width:156px;height:156px;border:3px solid #17415b;border-radius:50%;overflow:hidden;background:white;box-shadow:0 5px 20px #0005"><canvas id="loupeCanvas" width="312" height="312" style="width:156px;height:156px;max-width:none;display:block"></canvas><span style="position:absolute;top:8px;left:50%;transform:translateX(-50%);background:#17415b;color:white;border-radius:6px;padding:2px 7px;font:12px system-ui">4×</span></div>
+<h3 id="scopeStart" class="step-title">3. 施工範囲を確認</h3><p class="step-help">図面上の色・壁線を確認し、張らない場所は除外してください。</p>
 <div id="editTools" style="background:#f0f7f7;border-radius:8px;padding:8px;margin:8px 0"><strong>図面上で施工範囲を編集</strong><button type="button" onclick="document.getElementById('materialSettings').scrollIntoView({behavior:'smooth'})" style="font-size:13px">材料サイズ設定</button><div style="display:flex;flex-wrap:wrap;gap:3px"><button type="button" id="editMove" onclick="setMode('move')">移動</button><button type="button" data-edit="toggleWall" onclick="startEdit('toggleWall')">壁 除外/復帰</button><button type="button" data-edit="cutWall" onclick="startEdit('cutWall')">壁 部分除外</button><button type="button" data-edit="addWall" onclick="startEdit('addWall')">壁 追加</button><button type="button" data-edit="opening" onclick="startEdit('opening')">窓・ドア</button><button type="button" data-edit="faces" onclick="startEdit('faces')">片面/両面</button><button type="button" data-edit="toggleCeiling" onclick="startEdit('toggleCeiling')">天井 除外/復帰</button><button type="button" data-edit="cutCeiling" onclick="startEdit('cutCeiling')">天井 範囲除外</button><button type="button" data-edit="addCeiling" onclick="startEdit('addCeiling')">天井 追加</button><button type="button" data-edit="splitRoom" onclick="startEdit('splitRoom')">部屋 分割</button><button type="button" data-edit="mergeRoom" onclick="startEdit('mergeRoom')">部屋 結合</button><button type="button" data-edit="roomBox" onclick="startEdit('roomBox')">部屋 範囲指定</button><button type="button" data-edit="roomPolygon" onclick="startEdit('roomPolygon')">部屋 L型・多角形</button><button type="button" id="editUndo" onclick="undoEdit()">編集を元に戻す</button></div><div id="roomPolygonTools" hidden style="margin-top:6px;padding:8px;background:white;border-radius:8px"><small>水平・垂直の角を順番に指定し、開始点に戻る形で確定します。既存の天井範囲内のみを切り分けます。</small><div style="display:flex;flex-wrap:wrap;gap:4px"><button type="button" id="roomPolyBack" onclick="roomPolygonBack()">1点戻す</button><button type="button" id="roomPolyDone" onclick="finishRoomPolygon()">形状を確定</button><button type="button" onclick="setMode('move')">中止</button></div></div><p id="editStatus" style="font-size:14px;margin:3px 0" role="status">基準設定後、色付き候補を編集できます。</p><small>赤破線＝除外、青＝追加壁、色別の範囲＝天井の部屋。写真は変えません。タップで指定、スライドで移動。長押しで精密指定。</small><div id="editOpening" hidden><label>開口高さ mm <input id="editOH" type="number" value="2000" min="1" style="width:95px"></label><label>下端高さ mm <input id="editOY" type="number" value="0" min="0" style="width:90px"></label></div></div>
 <div id="planViewport" style="overflow:auto;max-height:65vh;border:1px solid #a9b8bf;background:#f5f5f5;overscroll-behavior:auto;-webkit-overflow-scrolling:touch;touch-action:manipulation"><canvas id="planCanvas" style="display:block;width:100%;max-width:none;height:auto;touch-action:manipulation;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none"></canvas></div>
 <p id="planStatus" role="status" aria-live="polite" style="font-weight:600;color:#126b69;margin-bottom:6px">図面を選択してください。</p>
 <button type="button" onclick="undoPoint()">選択を取り消す</button>
 <section id="autoBox" hidden style="border:2px solid #a3d5cf">
-<h2 style="margin-top:0">壁・天井 自動拾い出し</h2>
+<h2 style="margin-top:0">施工範囲の確認・修正</h2>
 <p id="autoStatus" role="status" aria-live="polite">図面寸法の確認後に自動計算します。</p>
 <div style="display:flex;gap:5px;flex-wrap:wrap"><button type="button" onclick="generateAuto()">自動再検出</button><button type="button" onclick="setAllAuto('wall',true)">壁を全選択</button><button type="button" onclick="setAllAuto('ceiling',true)">天井を全選択</button><button type="button" onclick="setAllAuto('all',false)">全選択解除</button></div>
 <div style="padding:8px;background:#f0f7f7;border-radius:8px;margin:8px 0"><label>壁線の認識 <select id="roomDetectMode"><option value="auto">カラー＋白黒（推奨）</option><option value="color">色付きのみ（従来）</option><option value="mono">白黒のみ</option></select></label><label>建具の推定開口 <select id="roomDoorGap"><option value="0">補完しない</option><option value="900">900 mmまで</option><option value="1200" selected>1200 mmまで</option></select></label><div><button type="button" id="roomNameScan" onclick="scanRoomNames()">図面から部屋名を読み取る</button></div><small>設定変更後は「自動再検出」。紫破線は天井区分専用の推定境界。開放空間は「部屋 結合」「部屋 範囲指定」で調整。階段の天井は施工の有無をご確認ください。</small><p id="roomNameStatus" role="status" style="margin:4px 0;font-size:14px"></p></div><div id="autoSummary" style="margin:12px 0;padding:12px;background:#eaf6f4;border-radius:8px;font-weight:bold"></div>
 <div id="roomPanel" style="margin:10px 0" aria-label="部屋別天井集計"></div>
 <small>部屋ごとの色＝天井推定範囲、青線＝外壁室内側、橙線＝間仕切り候補。部屋名・番号と一覧を照合してください。壁線と建具の推定開口から部屋を区分します。家具・階段・吹抜・無着色壁・開口を誤認／見落とす場合があります。</small>
-<div id="autoRows"></div>
-<div style="display:flex;flex-wrap:wrap"><button type="button" onclick="addAutoRow('wall')">未検出の壁を追加</button><button type="button" onclick="addAutoRow('ceiling')">未検出の天井を追加</button></div>
-<button type="button" onclick="confirmAuto()" style="background:#17415b;width:95%;margin-top:10px">確認した候補を施工面に反映・割り付け計算</button>
+<details class="fold" id="autoDetail"><summary>壁・天井の個別寸法を確認・修正</summary><div id="autoRows"></div></details>
+<div style="display:flex;flex-wrap:wrap"><button type="button" onclick="$('autoDetail').open=true;addAutoRow('wall')">未検出の壁を追加</button><button type="button" onclick="$('autoDetail').open=true;addAutoRow('ceiling')">未検出の天井を追加</button></div>
+<a class="section-link" href="#materialSettings">使用する板サイズ・張り方を確認</a>
+<button type="button" class="action-main" onclick="confirmAuto()">施工範囲を確定して計算結果へ</button>
 <p style="font-size:13px;color:#536573">編集した値は一覧で再集計されます。取り込み時は現在の図面・PDFページの前回候補だけを置換し、他の確定PDFページと手入力面は残します。階段・吹抜等は天井候補を削除、寸法修正または開口で調整。開口は X,Y,幅,高さ（mm）の順で入力。部分開口は既存の計算方式で切欠き前の矩形となります。</p></section>
-<div id="measureBox" hidden style="background:#edf6f5;padding:12px;border-radius:8px;margin:8px 0"><label>壁長の推定値（mm）<input id="measureValue" type="number" min="1" style="width:120px;font-weight:bold"></label><button type="button" onclick="applyMeasure()">施工面の幅に反映</button><br><small>図面上の測定値です。仕上げ面・内法など実寸を確認し、必要なら修正してください。</small></div>
+<div id="measureBox" hidden style="background:#edf6f5;padding:12px;border-radius:8px;margin:8px 0"><label>壁長の推定値（mm）<input id="measureValue" type="number" min="1" style="width:120px;font-weight:bold"></label><button type="button" onclick="applyMeasure();$('manualEntry').open=true">施工面の幅に反映</button><br><small>図面上の測定値です。仕上げ面・内法など実寸を確認し、必要なら修正してください。</small></div>
 <div id="cropBox" hidden><button type="button" id="readCrop" onclick="readCropOCR()">選択範囲の数字を読む</button><div id="cropResults" hidden><label>寸法候補 <select id="cropValues"></select></label><label>入力先 <select id="cropTarget"><option value="scaleMm">基準寸法</option><option value="w">施工面幅</option><option value="l">施工面高さ・奥行</option><option value="h">天井高さ</option><option value="ox">開口X</option><option value="oy">開口Y</option><option value="ow">開口幅</option><option value="oh">開口高さ</option></select></label><button type="button" onclick="applyCrop()">候補を反映</button><details><summary>OCR原文</summary><pre id="cropText" style="overflow-wrap:anywhere"></pre></details></div></div>
 <details><summary>開口寸法の入力補助</summary><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label>開口X<input id="ox" type="number" min="0" value="0" style="width:85%"></label><label>開口Y<input id="oy" type="number" min="0" value="0" style="width:85%"></label><label>開口幅<input id="ow" type="number" min="1" style="width:85%"></label><label>開口高さ<input id="oh" type="number" min="1" style="width:85%"></label></div><button type="button" onclick="addPlanOpening()">開口を施工面に追加</button></details>
 </div><small>写真・PDFは端末内処理。PDF描画・OCRは初回に認識プログラム等の取得が必要です。平らな図面を正面から撮影するかPDFを選択してください。PDFの文字情報がある場合は寸法認識に利用し、画像の場合はOCRを使います。斜め撮影の台形歪みや仕上げ厚は自動補正しません。</small></section>
 <section id="materialSettings">
-板サイズ
+<h2 class="step-title">材料・張り方</h2>
+<label for="size">板サイズ</label>
 <select id=size>
 <option value=1820>サブロク 910×1820</option>
 <option value=2430>サンパチ 910×2430</option>
 <option value=0>両方比較</option><option value=custom>自由寸法</option>
 </select><br>
 <div id="customBoard" hidden><label>材料幅 mm <input id="boardW" type="number" inputmode="numeric" min="100" max="10000" value="1000" style="width:110px"></label><label>材料長さ mm <input id="boardL" type="number" inputmode="numeric" min="100" max="10000" value="2000" style="width:110px"></label><p id="boardInfo" style="margin:4px 0;font-size:14px"></p></div>
-天井高さ <input id=h type=number value=2400> mm<br>
-張り方向
+<details class="fold" id="materialDetail"><summary>壁の高さ・張り方向・重ね枚数</summary>
+<div class="settings-grid"><label>壁の高さ <input id=h type=number value=2400> mm</label>
+<label>張り方向
 <select id=dir>
 <option value=v>縦</option>
 <option value=h>横</option>
-</select><br>
-張り枚数
-<select id=layers><option>1</option><option>2</option></select>
+</select></label>
+<label>重ね張り枚数
+<select id=layers><option>1</option><option>2</option></select></label></div></details>
+<a id="backToScope" class="section-link" href="#autoBox" hidden>施工範囲の確認に戻る</a>
 </section>
-<section>
-<h2>施工面</h2>
+<section id="manualFaces">
+<h2 class="step-title">施工面の一覧・手入力</h2>
+<details class="fold" id="manualEntry"><summary>寸法から施工面を追加する</summary>
 <input id=name placeholder="部屋・壁名">
 <select id=kind><option>壁</option><option>天井</option></select>
 <input id=w type=number placeholder="幅 mm">
 <input id=l type=number placeholder="高さ・奥行 mm（壁は省略可）"><br>
 開口（左端からX、下端からY、幅、高さ：mm）
 <input id=op placeholder="例 100,0,800,2000">
-<button onclick=add()>施工面追加</button>
+<button onclick=add()>施工面追加</button></details>
 <div id=faces></div>
 </section>
-<button onclick=calc()>割り付け・端材計算</button>
-<button onclick=download()>CSV出力</button>
+<button id="calculateButton" class="action-main" onclick="calc();$('result').scrollIntoView({behavior:'smooth'})">4. 必要枚数を計算</button>
 <section id=result>施工面を追加してください。</section>
+<button class="action-main" onclick=download()>計算結果をCSV出力</button>
+<div id="resultJump" hidden><button type="button" onclick="goStep(4)" id="resultJumpButton">計算結果を見る</button></div>
 <script>
 let F=[],rows=[];
 const $=x=>document.getElementById(x);
@@ -162,6 +217,7 @@ F.push({n:$('name').value||'施工面'+(F.length+1),k:$('kind').value,w,l,o});
 show()
 }
 function show(){
+$('result').textContent='施工面を変更しました。必要枚数を計算してください。';rows=[];
 $('faces').replaceChildren();
 F.forEach((f,i)=>{
 let d=document.createElement('div');
@@ -215,18 +271,34 @@ return {L,W,B,R,area,roomFrames}
 function calc(){
 let out=$('result');
 out.replaceChildren();
+delete out.dataset.calculated;
 rows=[];
 if(!F.length){
 out.textContent='施工面を追加してください';return
 }
 let boards=boardOptions();if(!boards.length){out.textContent='自由寸法を100〜10000mmで入力してください。';return}
+let header=document.createElement('h2');header.className='step-title';header.textContent='4. 計算結果';out.append(header);
+let overview=document.createElement('div');overview.className='result-overview';out.append(overview);
+let cards=document.createElement('div');cards.className='result-cards';overview.append(cards);
+let rooms=resultRoomGroups(),wallFaces=F.filter(f=>f.k==='壁'),ceilingFaces=F.filter(f=>f.k==='天井');
+let metrics=document.createElement('div');metrics.className='result-metrics';overview.append(metrics);
+resultMetric(metrics,'壁の面積（開口控除前）',roomArea(wallFaces).toFixed(2)+' ㎡');
+resultMetric(metrics,'天井の面積（開口控除前）',roomArea(ceilingFaces).toFixed(2)+' ㎡');
+resultMetric(metrics,'自動認識・確定した部屋',rooms.length+' 部屋');
+resultMetric(metrics,'確定した施工面',F.length+' 面');
+let cap=document.createElement('small');cap.textContent='確定した施工面の概算。面積は重ね張り・開口控除前。手入力の天井は部屋数に含めません。発注前に原図と現場を確認してください。';overview.append(cap);let csv=document.createElement('button');csv.type='button';csv.textContent='CSV出力';csv.onclick=download;overview.append(csv);
+let roomHost=document.createElement('div');out.append(roomHost);
+let detail=document.createElement('details');detail.className='fold';let ds=document.createElement('summary');ds.textContent='原板ごとの割り付け図・残材を見る';detail.append(ds);out.append(detail);
+let succeeded=[];
 for(let {L,W,label} of boards){
-let solved;try{solved=solve(L,W)}catch(e){out.append(document.createTextNode(e.message));continue}let {B,R,area}=solved,h=document.createElement('h2');
+let solved;try{solved=solve(L,W)}catch(e){let err=document.createElement('p');err.textContent=label+'：'+e.message;cards.append(err);continue}let {B,R,area}=solved,h=document.createElement('h2');
+succeeded.push({L,W,label});resultBoardCard(cards,{L,W,label},solved,wallFaces,ceilingFaces);
+
 h.textContent=label+' '+B.length+'枚（'+W+'×'+L+' mm）';
-out.append(h);
+detail.append(h);
 let d=document.createElement('p');
 d.textContent='切出し面積 '+(area/1e6).toFixed(2)+'㎡ / 未使用端材率 '+(100*(1-area/(B.length*W*L||1))).toFixed(1)+'%';
-out.append(d);
+detail.append(d);
 B.forEach((ps,i)=>{
 let c=document.createElement('canvas');
 let ratio=Math.min(1,300/Math.max(W,L));
@@ -245,15 +317,40 @@ rows.push([W,L,i+1,p.n,p.x,p.y,p.a,p.b,p.j+1])
 });
 let t=document.createElement('p');
 t.textContent='板 '+(i+1)+'：'+ps.map((p,j)=>(j+1)+'. '+p.n+' '+p.a+'×'+p.b).join(' / ');
-out.append(t,c)
+detail.append(t,c)
 });
 let t=document.createElement('p');
 t.textContent='残材：'+R.map(r=>'板'+(r.id+1)+' '+r.w+'×'+r.h).join('、');
-out.append(t)
+detail.append(t)
 }
+resultRoomList(roomHost,rooms,succeeded);
 let note=document.createElement('small');
 note.textContent='開口に完全に入る板のみ省略。部分開口は切欠き前の矩形で計算。下地・目地ずらし・切断代・混用最適化は未対応。発注前に確認。';
-out.append(note)
+out.append(note);
+if(succeeded.length)out.dataset.calculated='true';else delete out.dataset.calculated;
+}
+function resultMetric(host,label,value){let d=document.createElement('div');d.className='result-metric';let t=document.createElement('small');t.textContent=label;let n=document.createElement('strong');n.textContent=value;d.append(t,n);host.append(d)}
+function resultBoardCard(host,b,solved,walls,ceilings){
+ let card=document.createElement('article');card.className='result-card';
+ let title=document.createElement('h3');title.textContent=b.label+'｜必要枚数';card.append(title);
+ let num=document.createElement('div');num.className='result-number';num.textContent=String(solved.B.length);let unit=document.createElement('span');unit.textContent='枚';num.append(unit);card.append(num);
+ let dimensions=document.createElement('div');dimensions.textContent=b.W+' × '+b.L+' mm';card.append(dimensions);
+ let breakdown=document.createElement('div');breakdown.className='result-breakdown';
+ let fmt=n=>n===null?'計算不可':n+' 枚';
+ for(let [label,value] of [['壁だけで計算',fmt(roomCount(walls,b))],['天井だけで計算',fmt(roomCount(ceilings,b))],['未使用端材率',(100*(1-solved.area/(solved.B.length*b.W*b.L||1))).toFixed(1)+'%']]){
+ let line=document.createElement('div'),left=document.createElement('span'),right=document.createElement('strong');left.textContent=label;right.textContent=value;line.append(left,right);breakdown.append(line)}
+ let note=document.createElement('small');note.textContent='必要枚数は壁・天井の端材を共用した結果です。単独枚数の足し算とは異なる場合があります。';breakdown.append(note);card.append(breakdown);host.append(card)
+}
+function resultRoomGroups(){
+ let groups=new Map();for(let f of F){let key=roomFrameKey(f);if(!key)continue;if(!groups.has(key))groups.set(key,{name:f.n.replace(/ T\d+$/,'')||f.roomName,faces:[]});groups.get(key).faces.push(f)}return [...groups.values()]
+}
+function resultRoomList(host,groups,boards){
+ if(!groups.length||!boards.length)return;
+ let head=document.createElement('h3');head.textContent='部屋別の天井結果';host.append(head);
+ let note=document.createElement('small');note.textContent='部屋単独での必要枚数（他の部屋や壁との端材共有前）。';host.append(note);
+ let fold=document.createElement('details');fold.className='fold';fold.open=true;let summary=document.createElement('summary');summary.textContent=groups.length+' 部屋の面積・枚数・割り付け';fold.append(summary);host.append(fold);
+ for(let {name,faces} of groups){let item=document.createElement('div');item.className='result-room';let t=document.createElement('strong');t.textContent=name;let stats=document.createElement('div');stats.textContent=roomArea(faces).toFixed(2)+' ㎡　'+boards.map(b=>{let n=roomCount(faces,b);return b.label+' '+(n===null?'計算不可':n+'枚')}).join(' ／ ');item.append(t,stats);
+ let d=document.createElement('details'),s=document.createElement('summary');s.textContent='部屋の割り付け図';d.append(s);let view=document.createElement('div');d.append(view);d.addEventListener('toggle',()=>{view.replaceChildren();if(d.open)for(let b of boards)roomLayout(view,faces,b)});item.append(d);fold.append(item)}
 }
 function download(){
 if(!rows.length){alert('先に計算してください');return}
@@ -831,7 +928,7 @@ function drawAuto(g){if(!autoReady||!autoRows.length)return;g.save();let font=Ma
 function renderAuto(){roomEnsure();let list=$('autoRows');list.replaceChildren();for(let i=0;i<autoRows.length;i++){let r=autoRows[i],card=document.createElement('div');card.style.cssText='padding:8px;border-bottom:1px solid #d1e1e1;margin:4px 0';let title=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=r.selected;check.onchange=()=>{r.selected=check.checked;updateAutoSummary();renderPlan()};title.append(check,document.createTextNode((r.kind==='wall'?'W':'T')+(i+1)+' '+(r.kind==='wall'?(r.ext?'外壁推定':'間仕切り候補'):r.roomName+' 天井区画')+(r.geom?'':'（手入力）')));title.style.fontWeight='bold';card.append(title,document.createElement('br'));function field(label,key,value,placeholder){let lab=document.createElement('label');lab.textContent=label;let inp=document.createElement('input');inp.type='number';inp.min='0';inp.value=value??'';inp.placeholder=placeholder||'';inp.style.width='91px';inp.oninput=()=>{r[key]=inp.value===''?null:+inp.value;updateAutoSummary()};lab.append(inp);card.append(lab)}field('幅 mm','w',r.w);field(r.kind==='wall'?'高さ mm':'奥行 mm','height',r.height,r.kind==='wall'?'共通高さ':'');if(r.kind==='wall'){let lab=document.createElement('label');lab.textContent='面数';let sel=document.createElement('select');for(let n of [1,2]){let o=document.createElement('option');o.value=n;o.textContent=n+' 面';sel.append(o)}sel.value=r.faces;sel.onchange=()=>{r.faces=+sel.value;updateAutoSummary()};lab.append(sel);card.append(lab)}let lab=document.createElement('label');lab.style.display='block';lab.textContent='開口 ';let input=document.createElement('input');input.placeholder='X,Y,幅,高さ';input.value=r.opening;input.style.width='60%';input.onchange=()=>{r.opening=input.value;updateAutoSummary()};lab.append(input);card.append(lab);list.append(card)}updateAutoSummary();renderPlan()}
 function buildAutoFaces(){roomEnsure();let out=[],invalid=0;for(let [i,r] of autoRows.entries()){if(!r.selected)continue;let w=+r.w,l=r.height!=null&&r.height!==''?+r.height:r.kind==='wall'?+$('h').value:0,o=r.opening.trim()?r.opening.split(';').map(s=>s.split(',').map(Number)):[];if(!(w>0&&l>0&&w<=100000&&l<=100000)||o.some(a=>a.length!==4||a.some(x=>!Number.isFinite(x)||x<0)||a[2]<=0||a[3]<=0||a[0]+a[2]>w||a[1]+a[3]>l)){invalid++;continue}let n=r.kind==='wall'?r.faces:1;for(let j=0;j<n;j++)out.push({n:(planImportLabel?planImportLabel+' ':'')+(r.kind==='wall'?'W':r.roomName+' T')+(i+1)+(n>1?' 面'+(j+1):''),k:r.kind==='wall'?'壁':'天井',w,l,o,roomId:r.roomId,roomName:r.roomName,geom:r.kind==='ceiling'&&r.geom?{...r.geom}:null,autoImported:true,importKey:planImportKey})}return {out,invalid}}
 function updateAutoSummary(){if(!autoReady)return;let {out,invalid}=buildAutoFaces();let area=k=>out.filter(f=>f.k===k).reduce((s,f)=>s+f.w*f.l,0)/1e6,wall=area('壁'),ceiling=area('天井');let saved=F;let counts=[];try{F=out;for(let b of boardOptions(true)){try{let v=out.length?solve(b.L,b.W).B.length:0;counts.push(b.label+' '+v+' 枚')}catch(e){counts.push(b.label+'：'+e.message)}}}finally{F=saved}let box=$('autoSummary');box.replaceChildren();let a=document.createElement('div');a.textContent='壁 '+wall.toFixed(2)+'㎡／天井 '+ceiling.toFixed(2)+'㎡（開口控除前）';let b=document.createElement('div');b.textContent='概算：'+(counts.join(' ／ ')||'自由寸法を確認');box.append(a,b);let c=document.createElement('small');c.textContent=invalid?'寸法未入力・無効 '+invalid+'件（枚数に未反映）。':'候補による概算です。未検出・開口・実寸を必ず確認。';box.append(c);renderRooms(out)}
-function confirmAuto(){const {out,invalid}=buildAutoFaces();if(invalid){alert('選択中の候補に未入力・無効な寸法があります');return}if(!out.length){alert('候補を選択してください');return}editSyncImported=true;replaceImportedFaces(out);show();calc();$('result').scrollIntoView({behavior:'smooth'});$('autoStatus').textContent='確認した候補を施工面に取り込みました（'+out.length+'面）。'}
+function confirmAuto(){const {out,invalid}=buildAutoFaces();if(invalid){alert('選択中の候補に未入力・無効な寸法があります');$('autoDetail').open=true;$('autoDetail').scrollIntoView({behavior:'smooth'});return}if(!out.length){alert('候補を選択してください');return}editSyncImported=true;replaceImportedFaces(out);show();calc();$('result').scrollIntoView({behavior:'smooth'});$('autoStatus').textContent='確認した候補を施工面に取り込みました（'+out.length+'面）。'}
 
 </script>
 <script>
@@ -1035,7 +1132,7 @@ async function scanDimensions(){
 function dimRender(){let list=$('dimRows');list.replaceChildren();$('dimReview').hidden=!dimCandidates.length;for(let axis of ['x','y']){let h=document.createElement('h4');h.textContent=axis==='x'?'横寸法':'縦寸法';h.style.margin='8px 0';list.append(h);let rs=dimCandidates.filter(r=>r.axis===axis).sort((a,b)=>Number(!!b.mm)-Number(!!a.mm)||(b.agree||0)-(a.agree||0)||b.score-a.score);for(let r of rs.filter((r,i)=>i<60||r.mm||r.selected)){let row=document.createElement('div');row.style.cssText='padding:6px;border-bottom:1px solid #ddd;display:flex;align-items:center;flex-wrap:wrap;gap:4px';let lab=document.createElement('label'),ck=document.createElement('input');ck.type='checkbox';ck.checked=r.selected;ck.onchange=()=>{r.selected=ck.checked;dimUpdate();renderPlan()};lab.append(ck,document.createTextNode('D'+r.id));let n=document.createElement('input');n.type='number';n.min='100';n.max='100000';n.inputMode='numeric';n.placeholder='未読';n.value=r.mm||'';n.style.width='92px';n.setAttribute('aria-label','D'+r.id+' 寸法 mm');n.oninput=()=>{r.mm=+n.value||null;dimUpdate();renderPlan()};let t=r.thumb;t.style.cssText='max-width:120px;max-height:52px;object-fit:contain;border:1px solid #ddd';let detail=document.createElement('small');detail.textContent=r.ocrConflict?'要確認：別候補 '+r.altMm+' mm':r.ocrMethod==='pdfText'?'PDF文字':r.confidence?(r.ocrMethod&&r.ocrMethod!=='normal'?'拡大認識 ':'認識 ')+Math.round(r.confidence)+'%':'';let jump=document.createElement('button');jump.type='button';jump.textContent='位置';jump.style.padding='6px';jump.onclick=()=>{let p=r.points[0],q=r.points[1];$('planZoom').value=3;setZoom();let view=$('planViewport'),rect=planCanvasEl.getBoundingClientRect();view.scrollLeft=(p.x+q.x)/2*rect.width/planCanvasEl.width-view.clientWidth/2;view.scrollTop=(p.y+q.y)/2*rect.height/planCanvasEl.height-view.clientHeight/2;view.scrollIntoView({block:'center',behavior:'smooth'});r.highlight=true;renderPlan();setTimeout(()=>{r.highlight=false;renderPlan()},2500)};row.append(lab,t,n,document.createTextNode('mm'),detail,jump);list.append(row)}}dimUpdate();renderPlan()}
 function dimChosen(axis){let rs=dimCandidates.filter(r=>r.axis===axis&&r.selected);if(!rs.length||rs.some(r=>!Number.isFinite(r.mm)||r.mm<100||r.mm>100000||r.len<1))return null;let sorted=rs.map(r=>r.mm/r.len).sort((a,b)=>a-b),m=sorted[Math.floor(sorted.length/2)];return {rs,ratio:rs.reduce((s,r)=>s+r.mm,0)/rs.reduce((s,r)=>s+r.len,0),conflict:sorted.some(n=>Math.abs(n/m-1)>.05)}}
 function dimUpdate(){let a=dimChosen('x'),b=dimChosen('y'),status=[];for(let [k,d] of [['x',a],['y',b]]){let label=k==='x'?'横':'縦';status.push(!d?label+'：未確認':d.conflict?label+'：選択寸法に5%以上の不一致':label+'：'+d.rs.length+'件／'+d.ratio.toFixed(3)+' mm/px');if(d&&planScale[k]&&Math.abs(d.ratio/planScale[k]-1)>.05)status.push(label+'：現在の基準と5%以上相違')}if(a&&b&&Math.abs(a.ratio/b.ratio-1)>.08)status.push('横と縦の縮尺差が8%以上：数字・写真の歪みを確認');$('dimCheck').textContent=status.join(' ／ ');$('dimApply').disabled=planBusy||!(a&&b&&!a.conflict&&!b.conflict)}
-function applyDimensions(){if(planBusy||dimScanVersion!==planVersion)return;let a=dimChosen('x'),b=dimChosen('y');if(!a||!b||a.conflict||b.conflict)return;let mismatch=['x','y'].some(k=>planScale[k]&&Math.abs((k==='x'?a:b).ratio/planScale[k]-1)>.05);if(mismatch&&!confirm('現在の基準寸法と5%以上の差があります。原図確認済みの寸法に更新しますか？'))return;if(autoRows.length&&!mismatch&&!confirm('現在の自動候補と編集内容を再計算しますか？'))return;dimAccepted=[...a.rs,...b.rs].map(r=>({...r,points:r.points.map(p=>({...p}))}));planScale={x:a.ratio,y:b.ratio};planCalLines={x:null,y:null};planPoints=[];lastCommittedPoint=null;calibrationText();setMode('move');$('manualCalibration').open=false;msg('確認した図面寸法で壁・天井を自動計算しました。候補を原図と照合してください。');generateAuto()}
+function applyDimensions(){if(planBusy||dimScanVersion!==planVersion)return;let a=dimChosen('x'),b=dimChosen('y');if(!a||!b||a.conflict||b.conflict)return;let mismatch=['x','y'].some(k=>planScale[k]&&Math.abs((k==='x'?a:b).ratio/planScale[k]-1)>.05);if(mismatch&&!confirm('現在の基準寸法と5%以上の差があります。原図確認済みの寸法に更新しますか？'))return;if(autoRows.length&&!mismatch&&!confirm('現在の自動候補と編集内容を再計算しますか？'))return;dimAccepted=[...a.rs,...b.rs].map(r=>({...r,points:r.points.map(p=>({...p}))}));planScale={x:a.ratio,y:b.ratio};planCalLines={x:null,y:null};planPoints=[];lastCommittedPoint=null;calibrationText();setMode('move');$('manualCalibration').open=false;msg('確認した図面寸法で壁・天井を自動計算しました。候補を原図と照合してください。');generateAuto();return true}
 function dimDraw(g){if(!dimCandidates.length)return;g.save();let font=Math.max(13,planCanvasEl.width/130);g.font='bold '+font+'px sans-serif';for(let r of dimCandidates){if(!r.selected&&!r.highlight&&!r.mm)continue;let [a,b]=r.points;g.strokeStyle=r.highlight?'#ee5c05':r.selected?'#8c24ad':'#aa83bf';g.lineWidth=r.highlight?6:2;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();let x=(a.x+b.x)/2,y=(a.y+b.y)/2;let label='D'+r.id;g.fillStyle='white';g.fillRect(x-2,y+2,g.measureText(label).width+4,font+3);g.fillStyle=g.strokeStyle;g.fillText(label,x,y+font+2)}g.restore()}
 function dimensionDistance(axis,a,b){let fallback=Math.abs(b-a)*planScale[axis],tol=Math.max(2,80/planScale[axis]);let lo=Math.min(a,b),hi=Math.max(a,b);a=lo;b=hi;
 for(let r of dimAccepted){if(r.axis!==axis)continue;let ends=r.points.map(p=>p[axis]).sort((x,y)=>x-y);if(Math.abs(a-ends[0])<=tol&&Math.abs(b-ends[1])<=tol)return r.mm}return fallback}
@@ -1126,5 +1223,27 @@ if(!editPoints.length){editPoints=[p];editSay('1点目を指定しました。2�
 function drawEdits(g){if(!planSource)return;g.save();let lw=Math.max(4,planCanvasEl.width/360);g.lineWidth=lw;for(let [i,r] of autoRows.entries()){if(!r.geom)continue;let q=r.geom;if(!r.selected){g.strokeStyle='#e4313c';g.setLineDash([lw*2,lw]);if(r.kind==='wall'){g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke()}else{g.fillStyle='rgba(228,49,60,.12)';g.fillRect(q.x1,q.y1,q.x2-q.x1,q.y2-q.y1);g.strokeRect(q.x1,q.y1,q.x2-q.x1,q.y2-q.y1)}g.setLineDash([]);g.font='bold '+Math.max(14,planCanvasEl.width/105)+'px sans-serif';g.fillStyle='#e4313c';g.fillText('除外 '+(r.kind==='wall'?'W':'T')+(i+1),(q.x1+q.x2)/2,(q.y1+q.y2)/2);continue}if(r.kind==='wall'){if(r.added){g.strokeStyle='#2479dc';g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke()}if(r.w>0&&r.opening){g.strokeStyle='#bb2a9c';g.setLineDash([lw,lw]);for(let a of r.opening.split(';').map(v=>v.split(',').map(Number))){if(a.length!==4||a.some(v=>!Number.isFinite(v)))continue;let t=Math.max(0,Math.min(1,a[0]/r.w)),u=Math.max(0,Math.min(1,(a[0]+a[2])/r.w));g.beginPath();g.moveTo(q.x1+(q.x2-q.x1)*t,q.y1+(q.y2-q.y1)*t);g.lineTo(q.x1+(q.x2-q.x1)*u,q.y1+(q.y2-q.y1)*u);g.stroke()}g.setLineDash([])}}}if(editPoints.length){if(editMode==='roomPolygon'){g.strokeStyle='#e4313c';g.lineWidth=lw*1.6;g.beginPath();editPoints.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();if(editPoints.length>=3){let p=editPoints[0],q=editPoints[editPoints.length-1];g.setLineDash([lw*2,lw]);g.beginPath();g.moveTo(q.x,q.y);g.lineTo(p.x,p.y);g.stroke();g.setLineDash([])}for(let [i,p] of editPoints.entries()){g.fillStyle='#e4313c';g.beginPath();g.arc(p.x,p.y,lw*1.7,0,Math.PI*2);g.fill();g.fillStyle='white';g.font='bold '+Math.max(14,lw*3)+'px sans-serif';g.fillText(String(i+1),p.x+lw*2,p.y-lw*2)}}else{let p=editPoints[0];g.fillStyle='#ef334a';g.beginPath();g.arc(p.x,p.y,lw*2,0,Math.PI*2);g.fill()}}g.restore()}
 for(let id of ['h','layers','dir','size','boardW','boardL'])$(id).addEventListener('change',boardChanged);boardChanged();editButtons();
 </script>
-
+<script>
+function goStep(n){
+ const target=$(({1:'planStart',2:'dimensionPanel',3:'scopeStart',4:$('result').querySelector('.result-card')?'result':'calculateButton'})[n]);
+ if((n===2||n===3)&&$('planWork').hidden)return;
+ target.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function refreshSteps(){
+ const loaded=!$('planWork').hidden,calibrated=loaded&&planScale.x>0&&planScale.y>0;
+ const ready=!!$('result').querySelector('.result-card');
+ $('step2').disabled=!loaded;$('step3').disabled=!calibrated;
+ // A detected but not reflected current page should remain in review.
+ const reviewing=calibrated&&!$('autoBox').hidden;
+ $('backToScope').hidden=!reviewing;
+ let pending=false;if(reviewing){const {out,invalid}=buildAutoFaces();const imported=F.filter(f=>f.autoImported&&(f.importKey||'image')===planImportKey);pending=!!invalid||!editSyncImported||!ready||JSON.stringify(out)!==JSON.stringify(imported)}
+ let active=pending?3:ready?4:calibrated?3:loaded?2:1;
+ for(let n=1;n<=4;n++){let b=$('step'+n);if(n===active)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')}
+ $('resultJump').hidden=!ready;
+ if(ready){let counts=[...$('result').querySelectorAll('.result-card')].map(c=>c.querySelector('h3').textContent.split('｜')[0]+' '+c.querySelector('.result-number').textContent);$('resultJumpButton').textContent=(pending?'確定済みの結果：':'計算結果：')+counts.join(' ／ ')}
+}
+const stepObserver=new MutationObserver(refreshSteps);
+for(let id of ['planWork','autoBox','result','calStatus','autoStatus','autoSummary'])stepObserver.observe($(id),{attributes:true,attributeFilter:['hidden'],childList:true,subtree:id!=='planWork'&&id!=='autoBox'});
+refreshSteps();
+</script>
 </html>
