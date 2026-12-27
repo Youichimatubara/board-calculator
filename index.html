@@ -35,7 +35,7 @@ small{color:#536573}
 <p id="calStatus" style="font-size:14px;color:#126b69;font-weight:bold">横：未設定／縦：未設定</p>
 <div style="display:flex;align-items:center;flex-wrap:wrap"><label>拡大 <input id="planZoom" type="range" min="1" max="6" step="0.05" value="1" oninput="setZoom()"></label><span id="zoomLabel">1×</span><button type="button" onclick="rotateDrawing()">90°回転</button><button type="button" onclick="clearCalibration()">基準をリセット</button></div>
 <div style="background:#edf6f5;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px;color:#164c4a"><strong>操作：</strong> 1本指でスライド＝標準スクロール、0.3秒長押し＝4倍ルーペ、指を離す＝点確定、2本指＝拡大・縮小。<br><button id="precisionButton" type="button" aria-pressed="false" onclick="armPrecision()" style="font-size:14px">精密指定（補助）</button><small> 長押し調整が難しい場合に次の1点だけ固定します。</small></div><div id="planLoupe" hidden aria-hidden="true" style="position:fixed;pointer-events:none;z-index:10000;width:156px;height:156px;border:3px solid #17415b;border-radius:50%;overflow:hidden;background:white;box-shadow:0 5px 20px #0005"><canvas id="loupeCanvas" width="312" height="312" style="width:156px;height:156px;max-width:none;display:block"></canvas><span style="position:absolute;top:8px;left:50%;transform:translateX(-50%);background:#17415b;color:white;border-radius:6px;padding:2px 7px;font:12px system-ui">4×</span></div>
-<div id="editTools" style="background:#f0f7f7;border-radius:8px;padding:8px;margin:8px 0"><strong>図面上で施工範囲を編集</strong><button type="button" onclick="document.getElementById('materialSettings').scrollIntoView({behavior:'smooth'})" style="font-size:13px">材料サイズ設定</button><div style="display:flex;flex-wrap:wrap;gap:3px"><button type="button" id="editMove" onclick="setMode('move')">移動</button><button type="button" data-edit="toggleWall" onclick="startEdit('toggleWall')">壁 除外/復帰</button><button type="button" data-edit="cutWall" onclick="startEdit('cutWall')">壁 部分除外</button><button type="button" data-edit="addWall" onclick="startEdit('addWall')">壁 追加</button><button type="button" data-edit="opening" onclick="startEdit('opening')">窓・ドア</button><button type="button" data-edit="faces" onclick="startEdit('faces')">片面/両面</button><button type="button" data-edit="toggleCeiling" onclick="startEdit('toggleCeiling')">天井 除外/復帰</button><button type="button" data-edit="cutCeiling" onclick="startEdit('cutCeiling')">天井 範囲除外</button><button type="button" data-edit="addCeiling" onclick="startEdit('addCeiling')">天井 追加</button><button type="button" data-edit="splitRoom" onclick="startEdit('splitRoom')">部屋 分割</button><button type="button" data-edit="mergeRoom" onclick="startEdit('mergeRoom')">部屋 結合</button><button type="button" data-edit="roomBox" onclick="startEdit('roomBox')">部屋 範囲指定</button><button type="button" id="editUndo" onclick="undoEdit()">編集を元に戻す</button></div><p id="editStatus" style="font-size:14px;margin:3px 0" role="status">基準設定後、色付き候補を編集できます。</p><small>赤破線＝除外、青＝追加壁、色別の範囲＝天井の部屋。写真は変えません。タップで指定、スライドで移動。長押しで精密指定。</small><div id="editOpening" hidden><label>開口高さ mm <input id="editOH" type="number" value="2000" min="1" style="width:95px"></label><label>下端高さ mm <input id="editOY" type="number" value="0" min="0" style="width:90px"></label></div></div>
+<div id="editTools" style="background:#f0f7f7;border-radius:8px;padding:8px;margin:8px 0"><strong>図面上で施工範囲を編集</strong><button type="button" onclick="document.getElementById('materialSettings').scrollIntoView({behavior:'smooth'})" style="font-size:13px">材料サイズ設定</button><div style="display:flex;flex-wrap:wrap;gap:3px"><button type="button" id="editMove" onclick="setMode('move')">移動</button><button type="button" data-edit="toggleWall" onclick="startEdit('toggleWall')">壁 除外/復帰</button><button type="button" data-edit="cutWall" onclick="startEdit('cutWall')">壁 部分除外</button><button type="button" data-edit="addWall" onclick="startEdit('addWall')">壁 追加</button><button type="button" data-edit="opening" onclick="startEdit('opening')">窓・ドア</button><button type="button" data-edit="faces" onclick="startEdit('faces')">片面/両面</button><button type="button" data-edit="toggleCeiling" onclick="startEdit('toggleCeiling')">天井 除外/復帰</button><button type="button" data-edit="cutCeiling" onclick="startEdit('cutCeiling')">天井 範囲除外</button><button type="button" data-edit="addCeiling" onclick="startEdit('addCeiling')">天井 追加</button><button type="button" data-edit="splitRoom" onclick="startEdit('splitRoom')">部屋 分割</button><button type="button" data-edit="mergeRoom" onclick="startEdit('mergeRoom')">部屋 結合</button><button type="button" data-edit="roomBox" onclick="startEdit('roomBox')">部屋 範囲指定</button><button type="button" data-edit="roomPolygon" onclick="startEdit('roomPolygon')">部屋 L型・多角形</button><button type="button" id="editUndo" onclick="undoEdit()">編集を元に戻す</button></div><div id="roomPolygonTools" hidden style="margin-top:6px;padding:8px;background:white;border-radius:8px"><small>水平・垂直の角を順番に指定し、開始点に戻る形で確定します。既存の天井範囲内のみを切り分けます。</small><div style="display:flex;flex-wrap:wrap;gap:4px"><button type="button" id="roomPolyBack" onclick="roomPolygonBack()">1点戻す</button><button type="button" id="roomPolyDone" onclick="finishRoomPolygon()">形状を確定</button><button type="button" onclick="setMode('move')">中止</button></div></div><p id="editStatus" style="font-size:14px;margin:3px 0" role="status">基準設定後、色付き候補を編集できます。</p><small>赤破線＝除外、青＝追加壁、色別の範囲＝天井の部屋。写真は変えません。タップで指定、スライドで移動。長押しで精密指定。</small><div id="editOpening" hidden><label>開口高さ mm <input id="editOH" type="number" value="2000" min="1" style="width:95px"></label><label>下端高さ mm <input id="editOY" type="number" value="0" min="0" style="width:90px"></label></div></div>
 <div id="planViewport" style="overflow:auto;max-height:65vh;border:1px solid #a9b8bf;background:#f5f5f5;overscroll-behavior:auto;-webkit-overflow-scrolling:touch;touch-action:manipulation"><canvas id="planCanvas" style="display:block;width:100%;max-width:none;height:auto;touch-action:manipulation;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none"></canvas></div>
 <p id="planStatus" role="status" aria-live="polite" style="font-weight:600;color:#126b69;margin-bottom:6px">図面を選択してください。</p>
 <button type="button" onclick="undoPoint()">選択を取り消す</button>
@@ -127,8 +127,10 @@ $('faces').append(d)
 function solve(L,W=910){
 if(!Number.isInteger(W)||!Number.isInteger(L)||W<100||L<100||W>10000||L>10000)throw Error("材料寸法は100〜10000mmで入力してください。");
 if(F.reduce((n,f)=>n+Math.ceil(f.w/( $('dir').value==='v'?W:L))*Math.ceil(f.l/($('dir').value==='v'?L:W))*Number($('layers').value),0)>6000)throw Error("割付枚数が多すぎます。施工面を分けて計算してください。");
-let P=[],area=0,vert=$('dir').value==='v';
-for(let f of F){
+let P=[],area=0,vert=$('dir').value==='v',roomFrames=new Map(),byRoom=new Map(),shaped=new Set(),sx=vert?W:L,sy=vert?L:W;
+for(let f of F){let key=roomFrameKey(f);if(key){if(!byRoom.has(key))byRoom.set(key,[]);byRoom.get(key).push(f)}}
+for(let [key,faces] of byRoom){let frame=roomShapeFrame(faces);if(!frame)continue;roomFrames.set(key,frame);faces.forEach(f=>shaped.add(f));for(let p of roomShapeCuts(frame,key,sx,sy)){for(let j=0;j<+$('layers').value;j++)P.push({...p,j});area+=p.a*p.b*+$('layers').value}}
+for(let f of F){if(shaped.has(f))continue;
 let sx=vert?W:L,sy=vert?L:W;
 for(let x=0;x<f.w;x+=sx)
 for(let y=0;y<f.l;y+=sy){
@@ -137,6 +139,7 @@ if(f.o.some(o=>x>=o[0]&&y>=o[1]&&x+a<=o[0]+o[2]&&y+b<=o[1]+o[3]))continue;
 for(let j=0;j<+$('layers').value;j++)P.push({n:f.n,x,y,a,b,j});
 area+=a*b*+$('layers').value
 }}
+if(P.length>6000)throw Error('割付枚数が多すぎます。施工面を分けて計算してください。');
 P.sort((a,b)=>b.a*b.b-a.a*a.b);
 let B=[],R=[];
 for(let p of P){
@@ -158,7 +161,7 @@ B[r.id].push({...p,cx:r.x,cy:r.y,cw:a,ch:b});
 if(r.w>a)R.push({id:r.id,x:r.x+a,y:r.y,w:r.w-a,h:b});
 if(r.h>b)R.push({id:r.id,x:r.x,y:r.y+b,w:r.w,h:r.h-b})
 }
-return {L,W,B,R,area}
+return {L,W,B,R,area,roomFrames}
 }
 function calc(){
 let out=$('result');
@@ -384,6 +387,22 @@ const roomPalette=['#16855c','#176db5','#a46515','#8a46b4','#b24256','#167c83','
 function newRoom(){let n=++roomSerial;return {roomId:'room'+n,roomName:'部屋 '+n}}
 function roomEnsure(){for(let r of autoRows)if(r.kind==='ceiling'&&!r.roomId)Object.assign(r,newRoom())}
 function roomGroups(){roomEnsure();let map=new Map();for(let r of autoRows)if(r.kind==='ceiling'){if(!map.has(r.roomId))map.set(r.roomId,{id:r.roomId,name:r.roomName,rows:[]});map.get(r.roomId).rows.push(r)}return [...map.values()]}
+// Only the outside perimeter is drawn on the plan. Internal bookkeeping
+// rectangles are not room boundaries, including the two arms of an L shape.
+function roomOutlineSegments(rects){
+ let edges=[];
+ for(let q of rects)for(let [axis,side,other] of [['x','1','2'],['x','2','1'],['y','1','2'],['y','2','1']]){
+  let a=axis==='x'?'y':'x',c=q[axis+side],lo=q[a+'1'],hi=q[a+'2'];
+  let cover=rects.filter(r=>r!==q&&Math.abs(r[axis+other]-c)<1e-6).map(r=>[r[a+'1'],r[a+'2']]);
+  for(let [start,end] of subtractRange(lo,hi,cover))if(end-start>1e-6)edges.push(axis==='x'?{x1:c,y1:start,x2:c,y2:end}:{x1:start,y1:c,x2:end,y2:c});
+ }return edges
+}
+function roomVisibleVirtualLines(){
+ let bounds=roomGroups().flatMap(r=>roomOutlineSegments(r.rows.filter(a=>a.selected&&a.geom).map(a=>a.geom))),out=[];
+ for(let r of roomVirtualLines){let q=r.geom;if(!q)continue;let v=Math.abs(q.x2-q.x1)<Math.abs(q.y2-q.y1),axis=v?'x':'y',along=v?'y':'x',coord=(q[axis+'1']+q[axis+'2'])/2,lo=Math.min(q[along+'1'],q[along+'2']),hi=Math.max(q[along+'1'],q[along+'2']);
+  for(let z of bounds){if(Math.abs(z[axis+'2']-z[axis+'1'])>1e-6||Math.abs(z[axis+'1']-coord)*planScale[axis]>100)continue;let a=Math.max(lo,Math.min(z[along+'1'],z[along+'2'])),b=Math.min(hi,Math.max(z[along+'1'],z[along+'2']));if(b>a)out.push(v?{x1:z.x1,x2:z.x1,y1:a,y2:b}:{x1:a,x2:b,y1:z.y1,y2:z.y1})}
+ }return out
+}
 function roomColor(id){return roomPalette[(Math.max(1,Number(id.slice(4))||1)-1)%roomPalette.length]}
 function roomCeilingGroups(zones,walls,roomOnly=[]){
  const tx=Math.max(2,90/planScale.x),ty=Math.max(2,90/planScale.y);
@@ -414,6 +433,45 @@ function roomCeilingGroups(zones,walls,roomOnly=[]){
  let key=id+':'+a+':'+i,z=prev.get(key);if(z){z.y2=ys[j+1]}else{z={x1:xs[a],x2:xs[i],y1:ys[j],y2:ys[j+1]};groups[id-1].push(z)}next.set(key,z)}prev=next}
  return {groups,fallback:false}
 }
+function roomFrameKey(f){return f.autoImported&&f.k==='天井'&&f.roomId?(f.importKey||'image')+'|'+f.roomId:null}
+function roomShapeFrame(faces){
+ if(faces.length<2||faces.some(f=>!f.geom||!f.w||!f.l))return null;
+ const axis=(a,b,len)=>{
+  let adj=new Map(),ratios=[];
+  const add=(x,y,d)=>{if(!adj.has(x))adj.set(x,[]);adj.get(x).push([y,d])};
+  for(let f of faces){let x=a(f.geom),y=b(f.geom),d=f[len];if(!(y>x&&d>0))return null;add(x,y,d);add(y,x,-d);ratios.push(d/(y-x))}
+  ratios.sort((a,b)=>a-b);let scale=ratios[Math.floor(ratios.length/2)],keys=[...adj.keys()].sort((a,b)=>a-b),m=new Map();
+  for(let root of keys){if(m.has(root))continue;m.set(root,Math.round((root-keys[0])*scale));let q=[root];
+   for(let i=0;i<q.length;i++){let x=q[i];for(let [y,d] of adj.get(x)){let pos=m.get(x)+d;if(m.has(y)){if(Math.abs(m.get(y)-pos)>10)return null}else{m.set(y,pos);q.push(y)}}}}
+  if(keys.some((k,i)=>i>0&&m.get(k)<=m.get(keys[i-1])))return null;return m
+ };
+ let xm=axis(q=>q.x1,q=>q.x2,'w'),ym=axis(q=>-q.y2,q=>-q.y1,'l');if(!xm||!ym)return null;
+ let parts=faces.map(f=>({f,x:xm.get(f.geom.x1),y:ym.get(-f.geom.y2),w:f.w,h:f.l}));
+ for(let i=0;i<parts.length;i++)for(let j=i+1;j<parts.length;j++){let a=parts[i],b=parts[j];if(Math.min(a.x+a.w,b.x+b.w)>Math.max(a.x,b.x)&&Math.min(a.y+a.h,b.y+b.h)>Math.max(a.y,b.y))return null}
+ return {parts,w:Math.max(...parts.map(p=>p.x+p.w)),h:Math.max(...parts.map(p=>p.y+p.h))}
+}
+function roomShapeCuts(frame,key,sx,sy){
+ let cells=new Map();
+ for(let p of frame.parts){let f=p.f;
+  for(let ix=Math.floor(p.x/sx);ix<Math.ceil((p.x+p.w)/sx);ix++)for(let iy=Math.floor(p.y/sy);iy<Math.ceil((p.y+p.h)/sy);iy++){
+   let x=Math.max(p.x,ix*sx),y=Math.max(p.y,iy*sy),a=Math.min(p.x+p.w,(ix+1)*sx)-x,b=Math.min(p.y+p.h,(iy+1)*sy)-y;if(!(a>0&&b>0))continue;
+   if(f.o.some(o=>x-p.x>=o[0]&&y-p.y>=o[1]&&x-p.x+a<=o[0]+o[2]&&y-p.y+b<=o[1]+o[3]))continue;
+   let id=ix+':'+iy;if(!cells.has(id))cells.set(id,[]);cells.get(id).push({x,y,a,b})
+  }
+ }
+ let result=[];
+ for(let ps of cells.values()){
+  // A full shared grid tile is one board cut, not two cuts at a
+  // computational strip boundary. Non-rectangular tiles stay conservative rectangles.
+  let change=true;while(change){change=false;outer:for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++){let a=ps[i],b=ps[j],r=null;
+   if(a.y===b.y&&a.b===b.b&&(a.x+a.a===b.x||b.x+b.a===a.x))r={x:Math.min(a.x,b.x),y:a.y,a:a.a+b.a,b:a.b};
+   else if(a.x===b.x&&a.a===b.a&&(a.y+a.b===b.y||b.y+b.b===a.y))r={x:a.x,y:Math.min(a.y,b.y),a:a.a,b:a.b+b.b};
+   if(r){ps[i]=r;ps.splice(j,1);change=true;break outer}
+  }}
+  result.push(...ps.map(p=>({...p,n:frame.parts[0].f.n+'（部屋全体）',roomKey:key})))
+ }
+ return result
+}
 function roomSolve(faces,b){let saved=F;try{F=faces;return solve(b.L,b.W)}finally{F=saved}}
 function roomCount(faces,b){try{return faces.length?roomSolve(faces,b).B.length:0}catch(e){return null}}
 function roomArea(faces){return faces.reduce((s,f)=>s+f.w*f.l,0)/1e6}
@@ -422,6 +480,16 @@ function roomLayout(host,faces,b){
  let solved;try{solved=roomSolve(faces,b)}catch(e){host.append(document.createTextNode(e.message));return}
  if(faces.length>80){host.append(document.createTextNode('区画が多いため、施工面一覧の割り付けを確認してください。'));return}
  let title=document.createElement('strong');title.textContent=b.label+'（'+b.W+'×'+b.L+' mm）';host.append(title);
+ let key=roomFrameKey(faces[0]),frame=solved.roomFrames.get(key);
+ if(frame){
+  let note=document.createElement('small');note.textContent=' 部屋全体で割り付け（L型・凹凸形状）。切欠き部分は矩形の組合せで計算。';host.append(note);
+  let c=document.createElement('canvas'),ratio=Math.min(310/frame.w,285/frame.h,1);c.width=Math.max(1,Math.ceil(frame.w*ratio));c.height=Math.max(1,Math.ceil(frame.h*ratio));c.style.cssText='display:block;max-width:100%;height:auto;margin:8px 0;background:#f7f8f8';let g=c.getContext('2d');g.fillStyle='#eee';
+  for(let p of frame.parts)g.fillRect(p.x*ratio,(frame.h-p.y-p.h)*ratio,p.w*ratio,p.h*ratio);
+  for(let [i,ps] of solved.B.entries())for(let p of ps){if(p.j!==0||p.roomKey!==key)continue;let x=p.x*ratio,y=(frame.h-p.y-p.b)*ratio,w=p.a*ratio,h=p.b*ratio;g.fillStyle=p.a*p.b===b.L*b.W?'#d2e7df':'#f5deb3';g.fillRect(x,y,w,h);g.strokeStyle='#55736c';g.strokeRect(x,y,w,h);if(w>27&&h>17){g.fillStyle='#354c45';g.font='11px sans-serif';g.fillText(String(i+1),x+3,y+12)}}
+  for(let p of frame.parts)for(let o of p.f.o){g.strokeStyle='#b33946';g.setLineDash([4,2]);g.strokeRect((p.x+o[0])*ratio,(frame.h-p.y-o[1]-o[3])*ratio,o[2]*ratio,o[3]*ratio);g.setLineDash([])}
+  host.append(c);return
+ }
+ if(faces.length>1){let t=document.createElement('small');t.textContent=' 寸法・位置が整合しない区画は個別割り付けで表示します。';host.append(t)}
  const byFace=new Map();for(let [i,ps] of solved.B.entries())for(let p of ps)if(p.j===0){if(!byFace.has(p.n))byFace.set(p.n,[]);byFace.get(p.n).push({...p,board:i+1})}
  for(let f of faces){let d=document.createElement('div');d.style.margin='8px 0';let label=document.createElement('small');label.textContent=f.n+'　'+f.w+'×'+f.l+' mm';d.append(label,document.createElement('br'));
  let c=document.createElement('canvas'),ratio=Math.min(260/f.w,190/f.l,1);c.width=Math.max(1,Math.round(f.w*ratio));c.height=Math.max(1,Math.round(f.l*ratio));c.style.cssText='max-width:100%;height:auto;border:1px solid #789';let g=c.getContext('2d');g.fillStyle='#eee';g.fillRect(0,0,c.width,c.height);
@@ -432,14 +500,14 @@ function roomLayout(host,faces,b){
 function renderRooms(out){
  let box=$('roomPanel');box.replaceChildren();let groups=roomGroups();if(!groups.length)return;
  let boards=boardOptions(),ceils=out.filter(f=>f.k==='天井'),heading=document.createElement('h3');heading.textContent='部屋別の天井拾い出し';box.append(heading);
- let note=document.createElement('small');note.textContent='色で部屋を区別。「部屋 分割」「部屋 結合」「部屋 範囲指定」で修正できます。面積は開口控除前の推定境界による概算（内法・壁厚は要確認）。枚数は現在の張り方向・重ね枚数による概算。';box.append(note);
+ let note=document.createElement('small');note.textContent='色で部屋を区別。「部屋 分割」「部屋 結合」「部屋 L型・多角形」で修正できます。面積は開口控除前の推定境界による概算（内法・壁厚は要確認）。枚数は現在の張り方向・重ね枚数による概算。';box.append(note);
  const groupFaces=new Map();for(let f of ceils){if(!groupFaces.has(f.roomId))groupFaces.set(f.roomId,[]);groupFaces.get(f.roomId).push(f)}
  let byBoard=boards.map(b=>({b,total:roomCount(ceils,b),sum:0,valid:true}));
  for(let r of groups){let faces=groupFaces.get(r.id)||[],card=document.createElement('div');card.style.cssText='margin:8px 0;padding:10px;background:#fff;border:1px solid #d1e1e1;border-left:6px solid '+roomColor(r.id)+';border-radius:8px';
  let name=document.createElement('input');name.type='text';name.value=r.name;name.maxLength=50;name.setAttribute('aria-label','部屋名 '+r.name);name.style.cssText='width:70%;font-weight:bold';name.onchange=()=>{let n=name.value.trim()||r.name;if(n===r.name){name.value=r.name;return}editSave();for(let a of r.rows)a.roomName=n;editFinish('部屋名を '+n+' に変更しました。')};
  let sel=document.createElement('input');sel.type='checkbox';sel.checked=r.rows.every(a=>a.selected);sel.indeterminate=!sel.checked&&r.rows.some(a=>a.selected);sel.setAttribute('aria-label',r.name+' の全区画を選択');sel.onchange=()=>{editSave();for(let a of r.rows)a.selected=sel.checked;editFinish(r.name+(sel.checked?' を選択しました。':' を除外しました。'))};card.append(sel,name);
  let stats=document.createElement('div');stats.style.margin='6px 0';let counts=byBoard.map(({b},i)=>{let n=roomCount(faces,b);if(n===null)byBoard[i].valid=false;else byBoard[i].sum+=n;return b.label+' '+(n===null?'計算不可':n+' 枚')});
- stats.textContent=roomArea(faces).toFixed(2)+'㎡／'+faces.length+' 区画　'+(counts.join(' ／ ')||'材料寸法を確認');card.append(stats);
+ stats.textContent=roomArea(faces).toFixed(2)+'㎡／'+faces.length+' 計算区画　'+(counts.join(' ／ ')||'材料寸法を確認');card.append(stats);
  if(r.rows.some(a=>a.roomStair)){let warn=document.createElement('small');warn.style.cssText='display:block;color:#91431f;margin:6px 0';warn.textContent='階段の段板線から推定。吹抜・階段下収納など、天井を張る範囲を確認して不要ならチェック解除してください。';card.append(warn)}
  if(r.rows.some(a=>a.selected)&&faces.length<r.rows.filter(a=>a.selected).length){let warn=document.createElement('small');warn.textContent='未確認寸法あり';card.append(warn)}
  if(faces.length&&boards.length){let detail=document.createElement('details'),summary=document.createElement('summary');summary.textContent='部屋別 割り付け図';detail.append(summary);let host=document.createElement('div');detail.append(host);function render(){host.replaceChildren();if(detail.open){let t=document.createElement('small');t.textContent='1層目。数字は部屋単独で計算した原板番号。赤破線は開口。';host.append(t);for(let b of boards)roomLayout(host,faces,b)}}detail.open=roomExpanded.has(r.id);detail.ontoggle=()=>{if(detail.open)roomExpanded.add(r.id);else roomExpanded.delete(r.id);render()};if(detail.open)render();card.append(detail)}
@@ -515,6 +583,28 @@ function roomGuidedLines(seed,perp,dark,vertical,gap){
   if((interiorJunction||twoTermini)&&roomAnchored(l,perp,vertical,0))out.push({...l});
  }
  return mergeRuns(out,ct,at)
+}
+// Join two approaching wall ends at a real right-angle elbow, but only if
+// both finite segments approach that corner. Do not invent a long open wall.
+function roomRepairCorners(h,v,gap){
+ const max=Math.min(350,Math.max(100,gap||0)),bh=[],bv=[];
+ const hs=h.map(q=>({...q})),vs=v.map(q=>({...q}));
+ function ends(ls){return ls.flatMap((q,i)=>['a','b'].map(side=>({q,i,side,p:q[side]})))}
+ let pairs=[];
+ for(let a of ends(hs))for(let b of ends(vs)){
+  let dx=(b.q.c-a.p)*planScale.x,dy=(a.q.c-b.p)*planScale.y;
+  if((a.side==='a'?dx>0:dx<0)||(b.side==='a'?dy>0:dy<0))continue;
+  if(Math.abs(dx)<20||Math.abs(dy)<20||Math.abs(dx)>max||Math.abs(dy)>max||Math.hypot(dx,dy)>max*1.2)continue;
+  if((a.q.b-a.q.a)*planScale.x<500||(b.q.b-b.q.a)*planScale.y<500)continue;
+  pairs.push({a,b,d:Math.hypot(dx,dy)})
+ }
+ let usedH=new Set(),usedV=new Set();
+ for(let {a,b} of pairs.sort((a,b)=>a.d-b.d)){let ha=a.i+a.side,va=b.i+b.side;if(usedH.has(ha)||usedV.has(va))continue;
+  // Skip competing nonlocal corner closures if either endpoint already has a close crossing.
+  if(vs.some(t=>Math.abs(t.c-a.p)*planScale.x<90&&t.a<=a.q.c&&t.b>=a.q.c)||hs.some(t=>Math.abs(t.c-b.p)*planScale.y<90&&t.a<=b.q.c&&t.b>=b.q.c))continue;
+  usedH.add(ha);usedV.add(va);bh.push({c:a.q.c,a:Math.min(a.p,b.q.c),b:Math.max(a.p,b.q.c)});bv.push({c:b.q.c,a:Math.min(b.p,a.q.c),b:Math.max(b.p,a.q.c)});a.q[a.side]=b.q.c;b.q[b.side]=a.q.c;
+ }
+ return {h:hs,v:vs,bh,bv}
 }
 function roomHasInteriorSeed(h,v,outer){
  let count=0;for(let [lines,ext,vertical] of [[h,outer.h,false],[v,outer.v,true]])for(let l of lines){
@@ -652,12 +742,13 @@ function generateAuto(){
    extraH.push(...tH.filter(l=>roomAnchored(l,[...baseV,...extraV],false,0)));
    extraV.push(...tV.filter(l=>roomAnchored(l,[...baseH,...extraH],true,0)));
  }
- let h=roomSnapLines([...baseH,...extraH], [...baseV,...extraV],false,door);let firstHBridges=h.bridges;
- let v=roomSnapLines([...baseV,...extraV], h.lines,true,door);
+ let corner=roomRepairCorners([...baseH,...extraH],[...baseV,...extraV],door);
+ let h=roomSnapLines(corner.h,corner.v,false,door);let firstHBridges=h.bridges;
+ let v=roomSnapLines(corner.v,h.lines,true,door);
  // Re-run H with the restored vertical junctions.
  h=roomSnapLines(h.lines,v.lines,false,door);
  let inferred=roomLineRows(h.lines,v.lines);
- roomVirtualLines=roomLineRows([...extraH,...firstHBridges,...h.bridges],[...extraV,...v.bridges]);
+ roomVirtualLines=roomLineRows([...extraH,...corner.bh,...firstHBridges,...h.bridges],[...extraV,...corner.bv,...v.bridges]);
  // The original colour-only option retains previous detection when gap is zero.
  let grouping=roomCeilingGroups(zones,autoRows,mode==='color'&&door===0?[]:inferred);
  for(let group of grouping.groups){let room=newRoom();for(let z of group)autoRows.push({kind:'ceiling',selected:true,w:autoRound(dimensionDistance('x',z.x1,z.x2)),height:autoRound(dimensionDistance('y',z.y1,z.y2)),faces:1,opening:'',geom:z,...room})}
@@ -668,9 +759,9 @@ function generateAuto(){
 }
 function setAllAuto(kind,state){autoRows.forEach(r=>{if(kind==='all'||r.kind===kind)r.selected=state});renderAuto()}
 function addAutoRow(kind){autoRows.push({kind,selected:true,ext:false,w:0,height:kind==='wall'?null:0,faces:kind==='wall'?2:1,opening:'',geom:null});renderAuto()}
-function drawAuto(g){if(!autoReady||!autoRows.length)return;g.save();let font=Math.max(18,planCanvasEl.width/95);g.font='bold '+font+'px sans-serif';g.lineWidth=Math.max(3,planCanvasEl.width/500);function tag(s,x,y,color){g.fillStyle='white';let w=g.measureText(s).width;g.fillRect(x-3,y-font,w+6,font+4);g.fillStyle=color;g.fillText(s,x,y)}autoRows.forEach((r,i)=>{if(!r.selected||!r.geom||r.kind!=='ceiling')return;let q=r.geom;let col=roomColor(r.roomId||'room1');g.fillStyle=col+'26';g.fillRect(q.x1,q.y1,q.x2-q.x1,q.y2-q.y1);g.strokeStyle=col;g.strokeRect(q.x1,q.y1,q.x2-q.x1,q.y2-q.y1);let group=autoRows.filter(a=>a.selected&&a.roomId===r.roomId&&a.geom);let largest=group.reduce((a,b)=>((b.geom.x2-b.geom.x1)*(b.geom.y2-b.geom.y1)>(a.geom.x2-a.geom.x1)*(a.geom.y2-a.geom.y1)?b:a),r);if(largest===r){let name=r.roomName||'天井',x=(q.x1+q.x2)/2,y=(q.y1+q.y2)/2;let labelFont=Math.max(10,Math.min(font,font*(q.x2-q.x1-8)/Math.max(1,g.measureText(name).width),(q.y2-q.y1-6)*.65));g.font='bold '+labelFont+'px sans-serif';if(g.measureText(name).width>q.x2-q.x1-6){name=(r.roomStair?'階段 ':'部屋 ')+(Number((r.roomId||'').slice(4))||'');}let width=g.measureText(name).width;g.fillStyle='white';g.fillRect(x-width/2-2,y-labelFont,width+4,labelFont+3);g.fillStyle=col;g.fillText(name,x-width/2,y);g.font='bold '+font+'px sans-serif'}});autoRows.forEach((r,i)=>{if(!r.selected||!r.geom||r.kind!=='wall')return;let q=r.geom,col=r.ext?'#146db0':'#d07316';g.strokeStyle=col;g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke();tag('W'+(i+1),(q.x1+q.x2)/2,(q.y1+q.y2)/2,col)});g.strokeStyle='#972dba';g.lineWidth=Math.max(2,planCanvasEl.width/650);g.setLineDash([8,5]);for(let r of roomVirtualLines){let q=r.geom;g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke()}g.setLineDash([]);g.restore()}
+function drawAuto(g){if(!autoReady||!autoRows.length)return;g.save();let font=Math.max(18,planCanvasEl.width/95);g.font='bold '+font+'px sans-serif';g.lineWidth=Math.max(3,planCanvasEl.width/500);function tag(s,x,y,color){g.fillStyle='white';let w=g.measureText(s).width;g.fillRect(x-3,y-font,w+6,font+4);g.fillStyle=color;g.fillText(s,x,y)}autoRows.forEach((r,i)=>{if(!r.selected||!r.geom||r.kind!=='ceiling')return;let q=r.geom;let col=roomColor(r.roomId||'room1');g.fillStyle=col+'26';g.fillRect(q.x1,q.y1,q.x2-q.x1,q.y2-q.y1);let group=autoRows.filter(a=>a.selected&&a.roomId===r.roomId&&a.geom);let largest=group.reduce((a,b)=>((b.geom.x2-b.geom.x1)*(b.geom.y2-b.geom.y1)>(a.geom.x2-a.geom.x1)*(a.geom.y2-a.geom.y1)?b:a),r);if(largest===r){let name=r.roomName||'天井',x=(q.x1+q.x2)/2,y=(q.y1+q.y2)/2;let labelFont=Math.max(10,Math.min(font,font*(q.x2-q.x1-8)/Math.max(1,g.measureText(name).width),(q.y2-q.y1-6)*.65));g.font='bold '+labelFont+'px sans-serif';if(g.measureText(name).width>q.x2-q.x1-6){name=(r.roomStair?'階段 ':'部屋 ')+(Number((r.roomId||'').slice(4))||'');}let width=g.measureText(name).width;g.fillStyle='white';g.fillRect(x-width/2-2,y-labelFont,width+4,labelFont+3);g.fillStyle=col;g.fillText(name,x-width/2,y);g.font='bold '+font+'px sans-serif'}});for(let room of roomGroups()){let rects=room.rows.filter(r=>r.selected&&r.geom).map(r=>r.geom);g.strokeStyle=roomColor(room.id);g.beginPath();for(let q of roomOutlineSegments(rects)){g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2)}g.stroke()}autoRows.forEach((r,i)=>{if(!r.selected||!r.geom||r.kind!=='wall')return;let q=r.geom,col=r.ext?'#146db0':'#d07316';g.strokeStyle=col;g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke();tag('W'+(i+1),(q.x1+q.x2)/2,(q.y1+q.y2)/2,col)});g.strokeStyle='#972dba';g.lineWidth=Math.max(2,planCanvasEl.width/650);g.setLineDash([8,5]);for(let q of roomVisibleVirtualLines()){g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke()}g.setLineDash([]);g.restore()}
 function renderAuto(){roomEnsure();let list=$('autoRows');list.replaceChildren();for(let i=0;i<autoRows.length;i++){let r=autoRows[i],card=document.createElement('div');card.style.cssText='padding:8px;border-bottom:1px solid #d1e1e1;margin:4px 0';let title=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=r.selected;check.onchange=()=>{r.selected=check.checked;updateAutoSummary();renderPlan()};title.append(check,document.createTextNode((r.kind==='wall'?'W':'T')+(i+1)+' '+(r.kind==='wall'?(r.ext?'外壁推定':'間仕切り候補'):r.roomName+' 天井区画')+(r.geom?'':'（手入力）')));title.style.fontWeight='bold';card.append(title,document.createElement('br'));function field(label,key,value,placeholder){let lab=document.createElement('label');lab.textContent=label;let inp=document.createElement('input');inp.type='number';inp.min='0';inp.value=value??'';inp.placeholder=placeholder||'';inp.style.width='91px';inp.oninput=()=>{r[key]=inp.value===''?null:+inp.value;updateAutoSummary()};lab.append(inp);card.append(lab)}field('幅 mm','w',r.w);field(r.kind==='wall'?'高さ mm':'奥行 mm','height',r.height,r.kind==='wall'?'共通高さ':'');if(r.kind==='wall'){let lab=document.createElement('label');lab.textContent='面数';let sel=document.createElement('select');for(let n of [1,2]){let o=document.createElement('option');o.value=n;o.textContent=n+' 面';sel.append(o)}sel.value=r.faces;sel.onchange=()=>{r.faces=+sel.value;updateAutoSummary()};lab.append(sel);card.append(lab)}let lab=document.createElement('label');lab.style.display='block';lab.textContent='開口 ';let input=document.createElement('input');input.placeholder='X,Y,幅,高さ';input.value=r.opening;input.style.width='60%';input.onchange=()=>{r.opening=input.value;updateAutoSummary()};lab.append(input);card.append(lab);list.append(card)}updateAutoSummary();renderPlan()}
-function buildAutoFaces(){roomEnsure();let out=[],invalid=0;for(let [i,r] of autoRows.entries()){if(!r.selected)continue;let w=+r.w,l=r.height!=null&&r.height!==''?+r.height:r.kind==='wall'?+$('h').value:0,o=r.opening.trim()?r.opening.split(';').map(s=>s.split(',').map(Number)):[];if(!(w>0&&l>0&&w<=100000&&l<=100000)||o.some(a=>a.length!==4||a.some(x=>!Number.isFinite(x)||x<0)||a[2]<=0||a[3]<=0||a[0]+a[2]>w||a[1]+a[3]>l)){invalid++;continue}let n=r.kind==='wall'?r.faces:1;for(let j=0;j<n;j++)out.push({n:(planImportLabel?planImportLabel+' ':'')+(r.kind==='wall'?'W':r.roomName+' T')+(i+1)+(n>1?' 面'+(j+1):''),k:r.kind==='wall'?'壁':'天井',w,l,o,roomId:r.roomId,roomName:r.roomName,autoImported:true,importKey:planImportKey})}return {out,invalid}}
+function buildAutoFaces(){roomEnsure();let out=[],invalid=0;for(let [i,r] of autoRows.entries()){if(!r.selected)continue;let w=+r.w,l=r.height!=null&&r.height!==''?+r.height:r.kind==='wall'?+$('h').value:0,o=r.opening.trim()?r.opening.split(';').map(s=>s.split(',').map(Number)):[];if(!(w>0&&l>0&&w<=100000&&l<=100000)||o.some(a=>a.length!==4||a.some(x=>!Number.isFinite(x)||x<0)||a[2]<=0||a[3]<=0||a[0]+a[2]>w||a[1]+a[3]>l)){invalid++;continue}let n=r.kind==='wall'?r.faces:1;for(let j=0;j<n;j++)out.push({n:(planImportLabel?planImportLabel+' ':'')+(r.kind==='wall'?'W':r.roomName+' T')+(i+1)+(n>1?' 面'+(j+1):''),k:r.kind==='wall'?'壁':'天井',w,l,o,roomId:r.roomId,roomName:r.roomName,geom:r.kind==='ceiling'&&r.geom?{...r.geom}:null,autoImported:true,importKey:planImportKey})}return {out,invalid}}
 function updateAutoSummary(){if(!autoReady)return;let {out,invalid}=buildAutoFaces();let area=k=>out.filter(f=>f.k===k).reduce((s,f)=>s+f.w*f.l,0)/1e6,wall=area('壁'),ceiling=area('天井');let saved=F;let counts=[];try{F=out;for(let b of boardOptions(true)){try{let v=out.length?solve(b.L,b.W).B.length:0;counts.push(b.label+' '+v+' 枚')}catch(e){counts.push(b.label+'：'+e.message)}}}finally{F=saved}let box=$('autoSummary');box.replaceChildren();let a=document.createElement('div');a.textContent='壁 '+wall.toFixed(2)+'㎡／天井 '+ceiling.toFixed(2)+'㎡（開口控除前）';let b=document.createElement('div');b.textContent='概算：'+(counts.join(' ／ ')||'自由寸法を確認');box.append(a,b);let c=document.createElement('small');c.textContent=invalid?'寸法未入力・無効 '+invalid+'件（枚数に未反映）。':'候補による概算です。未検出・開口・実寸を必ず確認。';box.append(c);renderRooms(out)}
 function confirmAuto(){const {out,invalid}=buildAutoFaces();if(invalid){alert('選択中の候補に未入力・無効な寸法があります');return}if(!out.length){alert('候補を選択してください');return}editSyncImported=true;replaceImportedFaces(out);show();calc();$('result').scrollIntoView({behavior:'smooth'});$('autoStatus').textContent='確認した候補を施工面に取り込みました（'+out.length+'面）。'}
 
@@ -887,9 +978,9 @@ for(let r of dimAccepted){if(r.axis!==axis)continue;let ends=r.points.map(p=>p[a
 function boardOptions(summary=false){const fixed=[{W:910,L:1820,label:'サブロク'},{W:910,L:2430,label:'サンパチ'}],v=$('size').value;if(v==='custom'){const W=Number($('boardW').value),L=Number($('boardL').value);return Number.isInteger(W)&&Number.isInteger(L)&&W>=100&&W<=10000&&L>=100&&L<=10000?[{W,L,label:'自由寸法 '+W+'×'+L}]:[]}return summary||v==='0'?fixed:fixed.filter(b=>String(b.L)===v)}
 function boardChanged(){let custom=$('size').value==='custom';$('customBoard').hidden=!custom;let b=boardOptions()[0];$('boardInfo').textContent=b?'材料1枚 '+(b.W*b.L/1e6).toFixed(3)+'㎡':'材料寸法は100〜10000mmの整数で入力';updateAutoSummary();if(F.length)calc()}
 let editMode='',editPoints=[],editTarget=null,editHistory=[],editSyncImported=false;
-function editButtons(){document.querySelectorAll('[data-edit]').forEach(b=>{b.style.background=b.dataset.edit===editMode?'#17415b':'#126b69';b.setAttribute('aria-pressed',String(b.dataset.edit===editMode))});$('editOpening').hidden=editMode!=='opening';$('editUndo').disabled=!editHistory.length;let mv=$('editMove');mv.style.background=!editMode&&planMode==='move'?'#17415b':'#126b69'}
+function editButtons(){document.querySelectorAll('[data-edit]').forEach(b=>{b.style.background=b.dataset.edit===editMode?'#17415b':'#126b69';b.setAttribute('aria-pressed',String(b.dataset.edit===editMode))});$('editOpening').hidden=editMode!=='opening';$('roomPolygonTools').hidden=editMode!=='roomPolygon';$('roomPolyBack').disabled=editPoints.length<1;$('roomPolyDone').disabled=editPoints.length<3;$('editUndo').disabled=!editHistory.length;let mv=$('editMove');mv.style.background=!editMode&&planMode==='move'?'#17415b':'#126b69'}
 function editSay(s){$('editStatus').textContent=s;msg(s)}
-function startEdit(m){if(!(planScale.x>0&&planScale.y>0)){editSay('先に横・縦の基準を設定してください。');return}setMode('move');editMode=m;editPoints=[];editTarget=null;editButtons();let hints={toggleWall:'対象の壁をタップ：除外・復帰',cutWall:'除外したい壁区間の始点と終点を同じ壁上で指定',addWall:'追加する壁の両端を指定',opening:'窓・ドアの高さと下端を入力し、同じ壁上で左右の端を指定',faces:'壁をタップして片面・両面を切替',toggleCeiling:'天井の内側をタップ：除外・復帰',cutCeiling:'除外する長方形の対角2点を指定（複数区画対応）',addCeiling:'追加する天井の対角2点を指定',splitRoom:'分割する部屋をタップし、次に仕切り線の両端を指定',mergeRoom:'結合する1部屋目、次に2部屋目をタップ',roomBox:'部屋として独立させる長方形の対角2点を指定（階段・玄関など）'};editSay(hints[m]);renderPlan()}
+function startEdit(m){if(!(planScale.x>0&&planScale.y>0)){editSay('先に横・縦の基準を設定してください。');return}setMode('move');editMode=m;editPoints=[];editTarget=null;editButtons();let hints={toggleWall:'対象の壁をタップ：除外・復帰',cutWall:'除外したい壁区間の始点と終点を同じ壁上で指定',addWall:'追加する壁の両端を指定',opening:'窓・ドアの高さと下端を入力し、同じ壁上で左右の端を指定',faces:'壁をタップして片面・両面を切替',toggleCeiling:'天井の内側をタップ：除外・復帰',cutCeiling:'除外する長方形の対角2点を指定（複数区画対応）',addCeiling:'追加する天井の対角2点を指定',splitRoom:'分割する部屋をタップし、次に仕切り線の両端を指定',mergeRoom:'結合する1部屋目、次に2部屋目をタップ',roomBox:'部屋として独立させる長方形の対角2点を指定（階段・玄関など）',roomPolygon:'部屋の角を順番にタップしてください。水平・垂直の辺を指定し、形状を確定します。'};editSay(hints[m]);renderPlan()}
 function editSave(){editHistory.push({rows:JSON.parse(JSON.stringify(autoRows)),ready:autoReady});if(editHistory.length>30)editHistory.shift();editButtons()}
 function editFinish(s){editPoints=[];editTarget=null;lastCommittedPoint=null;autoReady=true;$('autoBox').hidden=false;$('autoStatus').textContent='編集後の候補：壁 '+autoRows.filter(r=>r.kind==='wall'&&r.selected).length+' ／ 天井 '+roomGroups().filter(g=>g.rows.some(r=>r.selected)).length+' 部屋（'+autoRows.filter(r=>r.kind==='ceiling'&&r.selected).length+' 区画）';editButtons();renderAuto();if(editSyncImported){let {out,invalid}=buildAutoFaces();if(!invalid){replaceImportedFaces(out);show();calc()}else{$('result').textContent='編集後の施工面に未確認の寸法があります。候補一覧を確認してください。';rows=[]}}editSay(s)}
 function undoEdit(){if(!editHistory.length){editSay('取り消せる編集がありません。');return}let h=editHistory.pop();autoRows=h.rows;autoReady=h.ready;editFinish('直前の図面編集を元に戻しました。')}
@@ -911,11 +1002,60 @@ function roomEditPick(p,mode){
  if(invalid||!left||!right){editPoints=[];editSay('部屋内を横切る仕切り線の1点目から指定し直してください。');renderPlan();return}
  editSave();let room=newRoom();autoRows=next.map(([r,right])=>right?{...r,...room}:r);editFinish('部屋を2つに分割しました。'+room.roomName+' の名前を変更できます。')
 }
-function editPick(p){if(!editMode)return;let mode=editMode;if(mode==='splitRoom'||mode==='mergeRoom'){roomEditPick(p,mode);return}
+// Closed orthogonal polygon, decomposed into disjoint rectangles. Reject
+// self intersections rather than silently changing the selected floor area.
+function roomPolygonRects(points){
+ let ps=points.map(p=>({...p}));if(ps.length<4||ps.length>64)return null;
+ let edges=ps.map((a,i)=>({a,b:ps[(i+1)%ps.length]}));
+ for(let {a,b} of edges)if((a.x===b.x)===(a.y===b.y))return null;
+ function crosses(e,f){let ax=Math.min(e.a.x,e.b.x),bx=Math.max(e.a.x,e.b.x),ay=Math.min(e.a.y,e.b.y),by=Math.max(e.a.y,e.b.y),cx=Math.min(f.a.x,f.b.x),dx=Math.max(f.a.x,f.b.x),cy=Math.min(f.a.y,f.b.y),dy=Math.max(f.a.y,f.b.y);return Math.max(ax,cx)<=Math.min(bx,dx)&&Math.max(ay,cy)<=Math.min(by,dy)}
+ for(let i=0;i<edges.length;i++)for(let j=i+1;j<edges.length;j++){if(j===i+1||(i===0&&j===edges.length-1))continue;if(crosses(edges[i],edges[j]))return null}
+ let ys=[...new Set(ps.map(p=>p.y))].sort((a,b)=>a-b),rects=[],previous=new Map();
+ for(let j=0;j<ys.length-1;j++){let y1=ys[j],y2=ys[j+1],y=(y1+y2)/2,xs=edges.filter(({a,b})=>a.x===b.x&&Math.min(a.y,b.y)<y&&Math.max(a.y,b.y)>y).map(e=>e.a.x).sort((a,b)=>a-b),next=new Map();if(xs.length%2)return null;
+ for(let i=0;i<xs.length;i+=2){let x1=xs[i],x2=xs[i+1];if(x2<=x1)continue;let key=x1+':'+x2,r=previous.get(key);if(r)r.y2=y2;else{r={x1,x2,y1,y2};rects.push(r)}next.set(key,r)}previous=next}
+ return rects.length?rects:null
+}
+function roomPolygonPoint(p){
+ // Snap close to the actual local room edges (within 80 mm), independent of
+ // screen zoom, so a finger does not leave a narrow accidental sliver.
+ const near=(axis,other)=>{let candidates=[];for(let r of autoRows){if(r.kind!=='ceiling'||!r.selected||!r.geom)continue;let q=r.geom;if(p[other]<q[other+'1']-100/planScale[other]||p[other]>q[other+'2']+100/planScale[other])continue;for(let side of ['1','2']){let v=q[axis+side];if(Math.abs(v-p[axis])*planScale[axis]<=80)candidates.push(v)}}return candidates.sort((a,b)=>Math.abs(a-p[axis])-Math.abs(b-p[axis]))[0]??p[axis]};
+ p={x:near('x','y'),y:near('y','x')};
+ const last=editPoints[editPoints.length-1],first=editPoints[0];
+ if(editPoints.length>=4&&Math.hypot((p.x-first.x)*planScale.x,(p.y-first.y)*planScale.y)<180){finishRoomPolygon();return}
+ if(editPoints.length>=63){editSay('角は最大63点です。形状を確定してください。');return}
+ if(last){let dx=Math.abs(p.x-last.x)*planScale.x,dy=Math.abs(p.y-last.y)*planScale.y;if(Math.max(dx,dy)<100){editSay('離れた角を指定してください。');return}
+  if(Math.min(dx,dy)>Math.max(140,Math.max(dx,dy)*.28)){editSay('水平か垂直に角を指定してください。斜めの辺には対応していません。');return}
+  p=dx>=dy?{x:p.x,y:last.y}:{x:last.x,y:p.y};
+  // Snap to the starting axis when closing the shape nearby.
+  if(dx>=dy&&Math.abs(p.x-first.x)*planScale.x<140)p.x=first.x;
+  if(dy>dx&&Math.abs(p.y-first.y)*planScale.y<140)p.y=first.y;
+  if(p.x===last.x&&p.y===last.y)return;
+ }
+ editPoints.push(p);editButtons();renderPlan();editSay(editPoints.length+'点指定済み。次の角をタップ、または「形状を確定」。')
+}
+function roomPolygonBack(){if(editMode!=='roomPolygon')return;editPoints.pop();editButtons();renderPlan();editSay(editPoints.length+'点指定済み。次の角を指定してください。')}
+function roomPolygonClosed(points){
+ let ps=points.map(p=>({...p}));if(ps.length<3)return null;
+ let a=ps[0],b=ps[ps.length-1];if(a.x===b.x&&a.y===b.y){ps.pop();b=ps[ps.length-1]}
+ if(a.x!==b.x&&a.y!==b.y){let dx=Math.abs(a.x-b.x)*planScale.x,dy=Math.abs(a.y-b.y)*planScale.y;
+  if(Math.min(dx,dy)<=140){if(dx<=dy)b.x=a.x;else b.y=a.y}else return null}
+ return roomPolygonRects(ps)
+}
+function finishRoomPolygon(){
+ if(editMode!=='roomPolygon')return;
+ let rects=roomPolygonClosed(editPoints);
+ if(!rects){editSay('囲いが閉じていません。水平・垂直の辺で開始点に戻れる形にしてください（交差不可）。');return}
+ let hit=autoRows.some(r=>r.selected&&r.kind==='ceiling'&&r.geom&&rects.some(q=>Math.min(r.geom.x2,q.x2)>Math.max(r.geom.x1,q.x1)&&Math.min(r.geom.y2,q.y2)>Math.max(r.geom.y1,q.y1)));
+ if(!hit){editSay('囲った範囲に天井候補がありません。');return}
+ editSave();let room={...newRoom(),roomStair:false},n=0;
+ for(let q of rects)n+=roomCarveRect(q,room);
+ editFinish('指定した形状を '+room.roomName+' として独立させました（'+n+'区画）。天井の合計面積は維持します。')
+}
+function editPick(p){if(!editMode)return;let mode=editMode;if(mode==='roomPolygon'){roomPolygonPoint(p);return}if(mode==='splitRoom'||mode==='mergeRoom'){roomEditPick(p,mode);return}
 if(['toggleWall','toggleCeiling','faces'].includes(mode)){let hit=editClosest(p,mode==='toggleCeiling'?'ceiling':'wall',true);if(!hit){editSay('候補が見つかりません。拡大して色付きの線・範囲を選択してください。');return}editSave();if(mode==='faces'){hit.r.faces=hit.r.faces===2?1:2;editFinish('壁 W'+(hit.i+1)+' を '+hit.r.faces+' 面に変更しました。')}else{hit.r.selected=!hit.r.selected;editFinish((hit.r.kind==='wall'?'壁 W':'天井 T')+(hit.i+1)+(hit.r.selected?' を復帰しました。':' を拾い出しから除外しました。'))}return}
 if(mode==='cutWall'||mode==='opening'){if(!editPoints.length){let hit=editClosest(p,'wall');if(!hit){editSay('施工対象の壁線上を選んでください。');return}editTarget=hit.i;let a=editProject(p,hit.r.geom);editPoints=[a];editSay('1点目を指定しました。同じ壁上の2点目を指定してください。');renderPlan();return}let r=autoRows[editTarget];if(!r||!r.selected||!r.geom){editPoints=[];editTarget=null;return}let t=editProject(p,r.geom),a=Math.min(t.t,editPoints[0].t),b=Math.max(t.t,editPoints[0].t);if(t.d>editTolerance()||(b-a)*r.w<1){editSay('同じ壁上の離れた2点を指定してください。');return}if(mode==='opening'){let h=Number($('editOH').value),y=Number($('editOY').value),l=Number(r.height||$('h').value),x=Math.round(a*r.w),w=Math.round(b*r.w)-x;if(!(h>0&&y>=0&&h+y<=l&&w>0)){editSay('開口の高さ・下端高さが壁の高さを超えています。');return}editSave();r.opening+=(r.opening.trim()?';':'')+[x,y,w,h].join(',');editFinish('開口 幅 '+w+' × 高さ '+h+' mm を追加しました。部分開口は切欠き前の板で計算します。')}else{editSave();let parts=[[0,a,true],[a,b,false],[b,1,true]].map(([aa,bb,s])=>editWallPiece(r,aa,bb,s)).filter(Boolean);autoRows.splice(editTarget,1,...parts);editFinish('壁の区間 '+Math.round(b*r.w-a*r.w)+' mm を除外しました。')}return}
 if(!editPoints.length){editPoints=[p];editSay('1点目を指定しました。2点目を指定してください。');renderPlan();return}let a=editPoints[0],b=p,dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y);if(mode==='addWall'){let w=Math.round(Math.hypot(dx*planScale.x,dy*planScale.y));if(w<1){editSay('離れた2点を指定してください。');return}editSave();autoRows.push({kind:'wall',selected:true,ext:false,added:true,w,height:null,faces:1,opening:'',geom:{x1:a.x,y1:a.y,x2:b.x,y2:b.y}});editFinish('壁 '+w+' mm を追加しました（初期設定：片面）。');return}if(dx*planScale.x<1||dy*planScale.y<1){editSay('長方形の離れた対角2点を指定してください。');return}let box={x1:Math.min(a.x,b.x),x2:Math.max(a.x,b.x),y1:Math.min(a.y,b.y),y2:Math.max(a.y,b.y)};if(mode==='roomBox'){if(!autoRows.some(r=>r.selected&&r.kind==='ceiling'&&r.geom&&Math.min(r.geom.x2,box.x2)>Math.max(r.geom.x1,box.x1)&&Math.min(r.geom.y2,box.y2)>Math.max(r.geom.y1,box.y1))){editSay('指定範囲に天井候補がありません。');editPoints=[];renderPlan();return}editSave();let room={...newRoom(),roomStair:false};let n=roomCarveRect(box,room);editFinish(n?'指定範囲を '+room.roomName+' として独立させました。部屋名を変更できます。':'範囲を確認してください。');return}if(mode==='addCeiling'){editSave();autoRows.push({kind:'ceiling',selected:true,added:true,w:Math.round(dx*planScale.x),height:Math.round(dy*planScale.y),faces:1,opening:'',geom:box});editFinish('天井範囲を追加しました。重複範囲がないか確認してください。');return}if(mode==='cutCeiling'){let changed=0,next=[];for(let r of autoRows){if(r.kind!=='ceiling'||!r.selected||!r.geom){next.push(r);continue}let q=r.geom,c={x1:Math.max(q.x1,box.x1),x2:Math.min(q.x2,box.x2),y1:Math.max(q.y1,box.y1),y2:Math.min(q.y2,box.y2)};if(c.x1>=c.x2||c.y1>=c.y2){next.push(r);continue}changed++;let rects=[{x1:q.x1,x2:q.x2,y1:q.y1,y2:c.y1},{x1:q.x1,x2:q.x2,y1:c.y2,y2:q.y2},{x1:q.x1,x2:c.x1,y1:c.y1,y2:c.y2},{x1:c.x2,x2:q.x2,y1:c.y1,y2:c.y2},c];rects.forEach((z,i)=>{if(z.x2>z.x1&&z.y2>z.y1){let piece=editCeilPiece(r,z,i!==4);if(piece)next.push(piece)}})}if(!changed){editPoints=[];editSay('指定範囲に施工対象の天井がありません。');renderPlan();return}editSave();autoRows=next;editFinish('天井 '+changed+' 区画の指定範囲を除外しました。');return}}
-function drawEdits(g){if(!planSource)return;g.save();let lw=Math.max(4,planCanvasEl.width/360);g.lineWidth=lw;for(let [i,r] of autoRows.entries()){if(!r.geom)continue;let q=r.geom;if(!r.selected){g.strokeStyle='#e4313c';g.setLineDash([lw*2,lw]);if(r.kind==='wall'){g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke()}else{g.fillStyle='rgba(228,49,60,.12)';g.fillRect(q.x1,q.y1,q.x2-q.x1,q.y2-q.y1);g.strokeRect(q.x1,q.y1,q.x2-q.x1,q.y2-q.y1)}g.setLineDash([]);g.font='bold '+Math.max(14,planCanvasEl.width/105)+'px sans-serif';g.fillStyle='#e4313c';g.fillText('除外 '+(r.kind==='wall'?'W':'T')+(i+1),(q.x1+q.x2)/2,(q.y1+q.y2)/2);continue}if(r.kind==='wall'){if(r.added){g.strokeStyle='#2479dc';g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke()}if(r.w>0&&r.opening){g.strokeStyle='#bb2a9c';g.setLineDash([lw,lw]);for(let a of r.opening.split(';').map(v=>v.split(',').map(Number))){if(a.length!==4||a.some(v=>!Number.isFinite(v)))continue;let t=Math.max(0,Math.min(1,a[0]/r.w)),u=Math.max(0,Math.min(1,(a[0]+a[2])/r.w));g.beginPath();g.moveTo(q.x1+(q.x2-q.x1)*t,q.y1+(q.y2-q.y1)*t);g.lineTo(q.x1+(q.x2-q.x1)*u,q.y1+(q.y2-q.y1)*u);g.stroke()}g.setLineDash([])}}}if(editPoints.length){let p=editPoints[0];g.fillStyle='#ef334a';g.beginPath();g.arc(p.x,p.y,lw*2,0,Math.PI*2);g.fill()}g.restore()}
+function drawEdits(g){if(!planSource)return;g.save();let lw=Math.max(4,planCanvasEl.width/360);g.lineWidth=lw;for(let [i,r] of autoRows.entries()){if(!r.geom)continue;let q=r.geom;if(!r.selected){g.strokeStyle='#e4313c';g.setLineDash([lw*2,lw]);if(r.kind==='wall'){g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke()}else{g.fillStyle='rgba(228,49,60,.12)';g.fillRect(q.x1,q.y1,q.x2-q.x1,q.y2-q.y1);g.strokeRect(q.x1,q.y1,q.x2-q.x1,q.y2-q.y1)}g.setLineDash([]);g.font='bold '+Math.max(14,planCanvasEl.width/105)+'px sans-serif';g.fillStyle='#e4313c';g.fillText('除外 '+(r.kind==='wall'?'W':'T')+(i+1),(q.x1+q.x2)/2,(q.y1+q.y2)/2);continue}if(r.kind==='wall'){if(r.added){g.strokeStyle='#2479dc';g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke()}if(r.w>0&&r.opening){g.strokeStyle='#bb2a9c';g.setLineDash([lw,lw]);for(let a of r.opening.split(';').map(v=>v.split(',').map(Number))){if(a.length!==4||a.some(v=>!Number.isFinite(v)))continue;let t=Math.max(0,Math.min(1,a[0]/r.w)),u=Math.max(0,Math.min(1,(a[0]+a[2])/r.w));g.beginPath();g.moveTo(q.x1+(q.x2-q.x1)*t,q.y1+(q.y2-q.y1)*t);g.lineTo(q.x1+(q.x2-q.x1)*u,q.y1+(q.y2-q.y1)*u);g.stroke()}g.setLineDash([])}}}if(editPoints.length){if(editMode==='roomPolygon'){g.strokeStyle='#e4313c';g.lineWidth=lw*1.6;g.beginPath();editPoints.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();if(editPoints.length>=3){let p=editPoints[0],q=editPoints[editPoints.length-1];g.setLineDash([lw*2,lw]);g.beginPath();g.moveTo(q.x,q.y);g.lineTo(p.x,p.y);g.stroke();g.setLineDash([])}for(let [i,p] of editPoints.entries()){g.fillStyle='#e4313c';g.beginPath();g.arc(p.x,p.y,lw*1.7,0,Math.PI*2);g.fill();g.fillStyle='white';g.font='bold '+Math.max(14,lw*3)+'px sans-serif';g.fillText(String(i+1),p.x+lw*2,p.y-lw*2)}}else{let p=editPoints[0];g.fillStyle='#ef334a';g.beginPath();g.arc(p.x,p.y,lw*2,0,Math.PI*2);g.fill()}}g.restore()}
 for(let id of ['h','layers','dir','size','boardW','boardL'])$(id).addEventListener('change',boardChanged);boardChanged();editButtons();
 </script>
 
