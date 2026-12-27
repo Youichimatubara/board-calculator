@@ -15,12 +15,20 @@ small{color:#536573}
 <h1>石膏ボード拾い出し</h1>
 <section>
 <h2 style="margin:0 0 8px">図面から壁長を拾い出す</h2>
-<label for="planFile">図面の写真を選択</label><input id="planFile" type="file" accept="image/*,application/pdf" onchange="planSelected(this)">
+<label for="planFile">図面写真・PDFを選択</label><input id="planFile" type="file" accept="image/*,application/pdf" onchange="planSelected(this)">
 <label for="planCam" style="display:block">カメラで撮影</label><input id="planCam" type="file" accept="image/*" capture="environment" onchange="planSelected(this)">
+<div id="pdfPanel" hidden style="background:#eef6f6;border:1px solid #a3d5cf;padding:10px;border-radius:8px;margin:8px 0">
+<strong>PDFページ選択</strong>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-top:4px">
+<button type="button" id="pdfPrev" onclick="pdfStep(-1)">前のページ</button>
+<label style="white-space:nowrap">ページ <input type="number" inputmode="numeric" min="1" value="1" id="pdfPageNum" onchange="pdfGoPage(this.value)" style="width:68px"><span id="pdfPageTotal"></span></label>
+<button type="button" id="pdfNext" onclick="pdfStep(1)">次のページ</button>
+</div><p id="pdfStatus" role="status" style="font-size:14px;margin:5px 0"></p>
+<small>確定した施工面は別ページへ移っても保持し、同じページの取り込みだけを更新します。</small></div>
 <div id="planWork" hidden>
 <p style="font-size:14px">① 基準寸法を入力 → 横・縦の寸法線の両端を長押しして離す → ② 壁・天井の自動集計</p>
 <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center"><label>基準寸法 mm <input id="scaleMm" inputmode="decimal" type="number" min="1" placeholder="例 12740" style="width:110px"></label><button type="button" data-mode="x" onclick="setMode('x')">横の基準</button><button type="button" data-mode="y" onclick="setMode('y')">縦の基準</button><button type="button" data-mode="wall" onclick="setMode('wall')">壁長を測る</button><button type="button" data-mode="crop" onclick="setMode('crop')">範囲指定OCR</button></div>
-<section id="dimensionPanel" style="border:2px solid #a3d5cf;padding:10px;margin:8px 0"><h3 style="margin:0 0 6px">寸法線から自動認識</h3><small>寸法線の長さと印字された数字を照合します。小さい文字は数字部分を切り出して拡大・再認識します。基準点を押さずに横・縦の寸法を設定できます。</small><div><button id="dimScan" type="button" onclick="scanDimensions()">図面の寸法を自動認識</button></div><p id="dimStatus" role="status" aria-live="polite" style="font-size:14px;margin:5px 0">図面を読み込んでから実行してください。</p><div id="dimReview" hidden><small>紫の番号と拡大画像を確認し、正しい寸法だけチェックしてください。「要確認」は異なる認識結果がある候補です。数値は編集できます。各方向1件以上必要です。</small><div id="dimRows" style="max-height:65vh;overflow:auto"></div><p id="dimCheck" style="font-weight:bold;font-size:14px"></p><button type="button" id="dimApply" onclick="applyDimensions()">確認した寸法から自動計算</button><small> 既存の自動候補を再計算します。原図・内法・開口を確認してから使用してください。</small></div></section>
+<section id="dimensionPanel" style="border:2px solid #a3d5cf;padding:10px;margin:8px 0"><h3 style="margin:0 0 6px">寸法線から自動認識</h3><small>寸法線と印字された数字を照合します。PDFの文字データを優先し、画像の小さい文字は数字部分を切り出して拡大・再認識します。基準点を押さずに横・縦の寸法を設定できます。</small><div><button id="dimScan" type="button" onclick="scanDimensions()">図面の寸法を自動認識</button></div><p id="dimStatus" role="status" aria-live="polite" style="font-size:14px;margin:5px 0">図面を読み込んでから実行してください。</p><div id="dimReview" hidden><small>紫の番号と拡大画像を確認し、正しい寸法だけチェックしてください。「要確認」は異なる認識結果がある候補です。数値は編集できます。各方向1件以上必要です。</small><div id="dimRows" style="max-height:65vh;overflow:auto"></div><p id="dimCheck" style="font-weight:bold;font-size:14px"></p><button type="button" id="dimApply" onclick="applyDimensions()">確認した寸法から自動計算</button><small> 既存の自動候補を再計算します。原図・内法・開口を確認してから使用してください。</small></div></section>
 <p id="calStatus" style="font-size:14px;color:#126b69;font-weight:bold">横：未設定／縦：未設定</p>
 <div style="display:flex;align-items:center;flex-wrap:wrap"><label>拡大 <input id="planZoom" type="range" min="1" max="6" step="0.05" value="1" oninput="setZoom()"></label><span id="zoomLabel">1×</span><button type="button" onclick="rotateDrawing()">90°回転</button><button type="button" onclick="clearCalibration()">基準をリセット</button></div>
 <div style="background:#edf6f5;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px;color:#164c4a"><strong>操作：</strong> 1本指でスライド＝標準スクロール、0.3秒長押し＝4倍ルーペ、指を離す＝点確定、2本指＝拡大・縮小。<br><button id="precisionButton" type="button" aria-pressed="false" onclick="armPrecision()" style="font-size:14px">精密指定（補助）</button><small> 長押し調整が難しい場合に次の1点だけ固定します。</small></div><div id="planLoupe" hidden aria-hidden="true" style="position:fixed;pointer-events:none;z-index:10000;width:156px;height:156px;border:3px solid #17415b;border-radius:50%;overflow:hidden;background:white;box-shadow:0 5px 20px #0005"><canvas id="loupeCanvas" width="312" height="312" style="width:156px;height:156px;max-width:none;display:block"></canvas><span style="position:absolute;top:8px;left:50%;transform:translateX(-50%);background:#17415b;color:white;border-radius:6px;padding:2px 7px;font:12px system-ui">4×</span></div>
@@ -37,11 +45,11 @@ small{color:#536573}
 <div id="autoRows"></div>
 <div style="display:flex;flex-wrap:wrap"><button type="button" onclick="addAutoRow('wall')">未検出の壁を追加</button><button type="button" onclick="addAutoRow('ceiling')">未検出の天井を追加</button></div>
 <button type="button" onclick="confirmAuto()" style="background:#17415b;width:95%;margin-top:10px">確認した候補を施工面に反映・割り付け計算</button>
-<p style="font-size:13px;color:#536573">編集した値は一覧で再集計されます。取り込み時は前回の自動候補だけを置換し、手入力面は残します。階段・吹抜等は天井候補を削除、寸法修正または開口で調整。開口は X,Y,幅,高さ（mm）の順で入力。部分開口は既存の計算方式で切欠き前の矩形となります。</p></section>
+<p style="font-size:13px;color:#536573">編集した値は一覧で再集計されます。取り込み時は現在の図面・PDFページの前回候補だけを置換し、他の確定PDFページと手入力面は残します。階段・吹抜等は天井候補を削除、寸法修正または開口で調整。開口は X,Y,幅,高さ（mm）の順で入力。部分開口は既存の計算方式で切欠き前の矩形となります。</p></section>
 <div id="measureBox" hidden style="background:#edf6f5;padding:12px;border-radius:8px;margin:8px 0"><label>壁長の推定値（mm）<input id="measureValue" type="number" min="1" style="width:120px;font-weight:bold"></label><button type="button" onclick="applyMeasure()">施工面の幅に反映</button><br><small>図面上の測定値です。仕上げ面・内法など実寸を確認し、必要なら修正してください。</small></div>
 <div id="cropBox" hidden><button type="button" id="readCrop" onclick="readCropOCR()">選択範囲の数字を読む</button><div id="cropResults" hidden><label>寸法候補 <select id="cropValues"></select></label><label>入力先 <select id="cropTarget"><option value="scaleMm">基準寸法</option><option value="w">施工面幅</option><option value="l">施工面高さ・奥行</option><option value="h">天井高さ</option><option value="ox">開口X</option><option value="oy">開口Y</option><option value="ow">開口幅</option><option value="oh">開口高さ</option></select></label><button type="button" onclick="applyCrop()">候補を反映</button><details><summary>OCR原文</summary><pre id="cropText" style="overflow-wrap:anywhere"></pre></details></div></div>
 <details><summary>開口寸法の入力補助</summary><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label>開口X<input id="ox" type="number" min="0" value="0" style="width:85%"></label><label>開口Y<input id="oy" type="number" min="0" value="0" style="width:85%"></label><label>開口幅<input id="ow" type="number" min="1" style="width:85%"></label><label>開口高さ<input id="oh" type="number" min="1" style="width:85%"></label></div><button type="button" onclick="addPlanOpening()">開口を施工面に追加</button></details>
-</div><p id="planFileStatus" role="status" aria-live="polite" style="font-size:14px">図面の数字を無差別に拾わず、指定した寸法線と壁を測定します。</p><small>写真は端末内処理。OCRは初回に認識プログラムの取得が必要です。平らな図面を正面から撮影するかスクリーンショットを使ってください。斜め撮影の台形歪みや仕上げ厚は自動補正しません。PDFは画像にしてから選択してください。</small></section>
+</div><p id="planFileStatus" role="status" aria-live="polite" style="font-size:14px">図面の数字を無差別に拾わず、指定した寸法線と壁を測定します。</p><small>写真・PDFは端末内処理。PDF描画・OCRは初回に認識プログラム等の取得が必要です。平らな図面を正面から撮影するかPDFを選択してください。PDFの文字情報がある場合は寸法認識に利用し、画像の場合はOCRを使います。斜め撮影の台形歪みや仕上げ厚は自動補正しません。</small></section>
 <section id="materialSettings">
 板サイズ
 <select id=size>
@@ -210,9 +218,148 @@ function setMode(m){editMode='';editPoints=[];editTarget=null;editButtons();setP
 const prompts={move:'移動モード：図面のスクロール・拡大のみ。',x:'横方向の既知寸法を入力し、寸法線の左端・右端を順に長押しして離す。',y:'縦方向の既知寸法を入力し、寸法線の上端・下端を順に長押しして離す。',wall:'測りたい壁の両端をタップ。横・縦の基準を設定してから測定します。',crop:'読みたい数字だけを囲むように、左上と右下をタップ。'};msg(prompts[m]);renderPlan()}
 function clearCalibration(){dimAccepted=[];clearAuto();planScale={x:null,y:null};planCalLines={x:null,y:null};calibrationText();setMode('x')}
 function undoPoint(){if(planPoints.length>0)planPoints.pop();lastCommittedPoint=planPoints.length?{...planPoints[planPoints.length-1]}:null;planCrop=null;$('measureBox').hidden=true;$('cropBox').hidden=true;msg('選択を取り消しました。続けて点を指定してください。');renderPlan()}
-async function planSelected(el){const f=el.files[0];if(!f)return;if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){$('planFileStatus').textContent='PDFは画像またはスクリーンショットに変換してください。';return}planFile=f;planAngle=0;await decodePlan()}
-async function decodePlan(){const version=++planVersion;if(!planFile)return;$('planFileStatus').textContent='図面を読み込み中…';const url=URL.createObjectURL(planFile);try{const img=new Image();img.src=url;await img.decode();if(version!==planVersion)return;const scale=Math.min(1,3200/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));const c=document.createElement('canvas');c.width=planAngle%180?h:w;c.height=planAngle%180?w:h;let g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.translate(c.width/2,c.height/2);g.rotate(planAngle*Math.PI/180);g.drawImage(img,-w/2,-h/2,w,h);planSource=c;dimReset();planCanvasEl.width=c.width;planCanvasEl.height=c.height;$('planWork').hidden=false;$('planZoom').value=1;setZoom();clearCalibration();$('planFileStatus').textContent='図面読み込み完了。基準寸法を設定してください。'}catch(e){if(version===planVersion)$('planFileStatus').textContent='図面を読み込めません。JPG・PNGなどで再度選択してください。'}finally{URL.revokeObjectURL(url)}}
+// PDF files stay in this browser. PDF.js only downloads its renderer and font resources.
+const PDF_JS_BASE='https://cdn.jsdelivr.net/npm/pdfjs-dist@5.6.205/';
+let pdfModulePromise=null,pdfLib=null,pdfDoc=null,pdfOpenTask=null,pdfRenderTask=null,pdfPageNum=1,pdfToken=0,planPdfText=[],planImportKey='image',planImportLabel='';
+function isPdfFile(f){return !!f&&(f.type==='application/pdf'||/\.pdf$/i.test(f.name))}
+async function loadPDFRenderer(){
+ if(!pdfModulePromise)pdfModulePromise=import(PDF_JS_BASE+'legacy/build/pdf.mjs').then(lib=>{
+  lib.GlobalWorkerOptions.workerSrc=PDF_JS_BASE+'legacy/build/pdf.worker.mjs';return lib;
+ }).catch(e=>{pdfModulePromise=null;throw e});
+ return pdfModulePromise;
+}
+function cancelPdfRender(){
+ if(pdfRenderTask){try{pdfRenderTask.cancel()}catch{}pdfRenderTask=null}
+}
+function closePdf(){
+ cancelPdfRender();
+ const old=pdfOpenTask;pdfOpenTask=null;
+ const doc=pdfDoc;pdfDoc=null;
+ if(old){try{Promise.resolve(old.destroy()).catch(()=>{})}catch{}}
+ else if(doc){try{Promise.resolve(doc.destroy()).catch(()=>{})}catch{}}
+}
+function pdfControls(loading=false){
+ const n=pdfDoc?pdfDoc.numPages:0;
+ $('pdfPageNum').max=Math.max(1,n);$('pdfPageNum').value=pdfPageNum;
+ $('pdfPageTotal').textContent=n?' / '+n+' ページ':'';
+ $('pdfPageNum').disabled=loading||!n;$('pdfPrev').disabled=loading||!n||pdfPageNum<=1;$('pdfNext').disabled=loading||!n||pdfPageNum>=n;
+}
+function pdfGoPage(raw){
+ if(!pdfDoc)return;
+ let n=Number(raw);
+ if(!Number.isInteger(n)||n<1||n>pdfDoc.numPages){pdfControls();return}
+ if(n===pdfPageNum){pdfControls();return}
+ if(editHistory.length&&!editSyncImported&&!confirm('このページの未確定の図面編集は取り消されます。確定済みの施工面は残ります。ページを移動しますか？')){pdfControls();return}
+ pdfPageNum=n;planAngle=0;decodePlan();
+}
+function pdfStep(step){pdfGoPage(pdfPageNum+step)}
+// Map PDF text item baselines and font boxes into the displayed canvas coordinates.
+function pdfExtractText(content,viewport,lib){
+ const out=[];
+ for(const it of content?.items||[]){
+  const str=typeof it.str==='string'?it.str.normalize('NFKC').trim():'';
+  if(!str||!it.transform||!Number.isFinite(it.width)||it.width<=0)continue;
+  const t=lib.Util.transform(viewport.transform,it.transform);
+  const norm=Math.hypot(t[0],t[1]),upNorm=Math.hypot(t[2],t[3]);
+  if(!norm||!upNorm)continue;
+  const width=Math.abs(it.width*viewport.scale),height=upNorm||Math.abs(it.height*viewport.scale),ux=t[0]/norm,uy=t[1]/norm,vx=t[2]/upNorm,vy=t[3]/upNorm;
+  // The text baseline is the origin. Include ascent and a small descender margin.
+  const pts=[[-.08,-.18],[1.08,-.18],[-.08,.88],[1.08,.88]].map(([a,b])=>({x:t[4]+ux*a*width+vx*b*height,y:t[5]+uy*a*width+vy*b*height}));
+  const x0=Math.min(...pts.map(p=>p.x)),x1=Math.max(...pts.map(p=>p.x)),y0=Math.min(...pts.map(p=>p.y)),y1=Math.max(...pts.map(p=>p.y));
+  const cx=t[4]+ux*width*.5+vx*height*.35,cy=t[5]+uy*width*.5+vy*height*.35;
+  if([cx,cy,x0,x1,y0,y1].every(Number.isFinite))out.push({str,mm:dimNumber(str.replace(/\s*mm$/i,'')),cx,cy,x0,y0,x1,y1});
+ }
+ return out;
+}
+function pdfTextForDimension(r){
+ if(!planSource||!planPdfText.length)return null;
+ const q=r.crop,tol=2.5;
+ const matches=planPdfText.filter(t=>{
+  if(!t.mm)return false;
+  const x=r.axis==='x'?t.cx:planSource.height-t.cy,y=r.axis==='x'?t.cy:t.cx;
+  return x>=q.x-tol&&x<=q.x+q.w+tol&&y>=q.y-tol&&y<=q.y+q.h+tol;
+ });
+ // Never guess among different printed values near one dimension line.
+ const vals=[...new Set(matches.map(t=>t.mm))];return vals.length===1?vals[0]:null;
+}
+function pdfTextInRegion(q){
+ if(!planPdfText.length)return [];
+ let text=planPdfText.filter(t=>t.cx>=q.x&&t.cx<=q.x+q.w&&t.cy>=q.y&&t.cy<=q.y+q.h).map(t=>t.str);
+ return parsePlanNumbers(text.join(' '));
+}
+function installPlan(c,pdfText=[],key='image',label=''){
+ planSource=c;planPdfText=pdfText;planImportKey=key;planImportLabel=label;
+ dimReset();planCanvasEl.width=c.width;planCanvasEl.height=c.height;
+ $('planWork').hidden=false;$('planZoom').value=1;setZoom();clearCalibration();
+}
+async function planSelected(el){
+ const f=el.files[0];if(!f)return;
+ const token=++pdfToken;++planVersion;
+ closePdf();planFile=f;planAngle=0;planPdfText=[];planSource=null;$('planWork').hidden=true;
+ if(!isPdfFile(f)){$('pdfPanel').hidden=true;await decodePlan();return}
+ $('pdfPanel').hidden=false;pdfPageNum=1;pdfControls(true);
+ $('pdfStatus').textContent='PDFを読み込み中…';$('planFileStatus').textContent='PDF描画プログラムを準備しています。';
+ try{
+  pdfLib=await loadPDFRenderer();if(token!==pdfToken)return;
+  const bytes=new Uint8Array(await f.arrayBuffer());if(token!==pdfToken)return;
+  const task=pdfLib.getDocument({data:bytes,isEvalSupported:false,cMapUrl:PDF_JS_BASE+'cmaps/',cMapPacked:true,standardFontDataUrl:PDF_JS_BASE+'standard_fonts/',wasmUrl:PDF_JS_BASE+'wasm/',useSystemFonts:true});
+  pdfOpenTask=task;
+  const doc=await task.promise;
+  if(token!==pdfToken){try{await doc.destroy()}catch{}return}
+  pdfDoc=doc;pdfPageNum=1;await decodePlan();
+ }catch(e){
+  if(token!==pdfToken)return;
+  pdfControls();
+  const msg=e?.name==='PasswordException'?'パスワード付きPDFです。端末で解除したPDFまたは画像を選択してください。':'PDFを開けませんでした。通信状態またはPDFの形式を確認し、必要なら画像に変換してください。';
+  $('pdfStatus').textContent=msg;$('planFileStatus').textContent=msg;
+  closePdf();
+ }
+}
+async function decodePlan(){
+ const version=++planVersion;if(!planFile)return;
+ cancelPdfRender();$('planFileStatus').textContent='図面を読み込み中…';
+ if(isPdfFile(planFile)){
+  if(!pdfDoc)return;
+  const doc=pdfDoc,n=pdfPageNum;pdfControls(true);$('pdfStatus').textContent='PDF '+n+'ページ目を描画中…';
+  // Preserve previously confirmed surfaces, but prevent edits to the old page while rendering.
+  $('planWork').hidden=true;
+  let task=null;
+  try{
+   const page=await doc.getPage(n);if(version!==planVersion)return;
+   const rotation=(page.rotate+planAngle)%360,base=page.getViewport({scale:1,rotation});
+   const viewport=page.getViewport({scale:Math.min(6,3200/Math.max(base.width,base.height)),rotation});
+   const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(viewport.width));c.height=Math.max(1,Math.ceil(viewport.height));const g=c.getContext('2d');
+   g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+   task=page.render({canvas:c,canvasContext:g,viewport,background:'rgb(255,255,255)'});pdfRenderTask=task;
+   // Text extraction can fail independently (some CAD files embed text as outlines).
+   const textPromise=page.getTextContent().catch(()=>null);
+   await task.promise;const content=await textPromise;
+   if(version!==planVersion||doc!==pdfDoc)return;
+   const texts=pdfExtractText(content,viewport,pdfLib);
+   const key='pdf:'+planFile.name+':'+planFile.size+':'+planFile.lastModified+':'+n;
+   const label=planFile.name.replace(/\.pdf$/i,'')+' P'+n;
+   installPlan(c,texts,key,label);
+   let nn=texts.filter(t=>t.mm).length;
+   $('pdfStatus').textContent='PDF '+n+' / '+doc.numPages+'ページ：'+(texts.length?'文字情報あり（数字候補 '+nn+'件）。寸法線認識時に利用します。':'画像図面。寸法はOCRで認識します。');
+   $('planFileStatus').textContent='PDF '+n+'ページ目の読み込み完了。寸法認識または基準点設定を行ってください。';
+   try{page.cleanup()}catch{}
+  }catch(e){
+   if(version===planVersion){$('pdfStatus').textContent='ページを描画できませんでした。別のページを選択するか、図面を画像化してください。';$('planFileStatus').textContent=$('pdfStatus').textContent}
+  }finally{if(pdfRenderTask===task)pdfRenderTask=null;if(version===planVersion)pdfControls()}
+  return;
+ }
+ const url=URL.createObjectURL(planFile);
+ try{
+  const img=new Image();img.src=url;await img.decode();if(version!==planVersion)return;
+  const scale=Math.min(1,3200/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+  const c=document.createElement('canvas');c.width=planAngle%180?h:w;c.height=planAngle%180?w:h;
+  let g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.translate(c.width/2,c.height/2);g.rotate(planAngle*Math.PI/180);g.drawImage(img,-w/2,-h/2,w,h);
+  installPlan(c);$('planFileStatus').textContent='図面読み込み完了。基準寸法を設定してください。';
+ }catch(e){if(version===planVersion)$('planFileStatus').textContent='図面を読み込めません。JPG・PNGなどで再度選択してください。'}finally{URL.revokeObjectURL(url)}
+}
 function rotateDrawing(){if(!planFile)return;planAngle=(planAngle+90)%360;decodePlan()}
+function replaceImportedFaces(out){F=F.filter(f=>!f.autoImported||(f.importKey||'image')!==planImportKey).concat(out)}
+
 function renderPlan(){if(!planSource)return;const g=planCanvasEl.getContext('2d');g.clearRect(0,0,planCanvasEl.width,planCanvasEl.height);g.drawImage(planSource,0,0);drawAuto(g);drawEdits(g);dimDraw(g);const r=Math.max(5,planCanvasEl.width/230),stroke=Math.max(2,r/3);function mark(p,color){g.fillStyle=color;g.strokeStyle='white';g.lineWidth=stroke;g.beginPath();g.arc(p.x,p.y,r,0,Math.PI*2);g.fill();g.stroke();g.beginPath();g.strokeStyle=color;g.moveTo(p.x-r*1.7,p.y);g.lineTo(p.x+r*1.7,p.y);g.moveTo(p.x,p.y-r*1.7);g.lineTo(p.x,p.y+r*1.7);g.stroke()}
 function line(points,color,label){if(!points||!points.length)return;points.forEach(p=>mark(p,color));if(points.length===2){let [a,b]=points;g.strokeStyle=color;g.lineWidth=stroke*1.5;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();if(label){const font=Math.max(22,planCanvasEl.width/80);g.font='bold '+font+'px sans-serif';const width=g.measureText(label).width;const x=Math.max(0,Math.min(planCanvasEl.width-width-12,(a.x+b.x)/2-width/2)),y=Math.max(font+8,(a.y+b.y)/2-r*2);g.fillStyle='white';g.fillRect(x-4,y-font,width+8,font+6);g.fillStyle=color;g.fillText(label,x,y)}}}
 for(let key of ['x','y'])if(planCalLines[key])line(planCalLines[key].points,key==='x'?'#006bba':'#7b3cb3',planCalLines[key].mm+' mm 基準');
@@ -222,7 +369,7 @@ function choosePlanPoint(e){if(!planSource||planBusy)return;const rect=planCanva
 function applyMeasure(){const n=+$('measureValue').value;if(!Number.isFinite(n)||n<=0){alert('壁長を確認してください');return}$('w').value=n;msg(n+' mm を施工面幅に反映しました。天井高さ・開口を確認して施工面を追加してください。')}
 function loadPlanOCR(){if(window.Tesseract)return Promise.resolve();if(!planLoad)planLoad=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>{planLoad=null;s.remove();no(Error('OCR取得失敗'))};document.head.append(s)});return planLoad}
 function parsePlanNumbers(text){const vals=[],s=text.normalize('NFKC').replace(/[，、]/g,',');const re=/(?:^|[^\d.])((?:\d{1,3}(?:,\d{3})+|\d{1,6})(?:\.\d+)?)(?![\d.])/g;let m;while((m=re.exec(s))){let n=Number(m[1].replace(/,/g,''));if(n>=0&&n<=100000&&!vals.includes(n))vals.push(n)}return vals}
-async function readCropOCR(){if(!planCrop||planBusy)return;const version=planVersion,region={...planCrop};planBusy=true;$('readCrop').disabled=true;msg('選択範囲を読み取り中…');try{await loadPlanOCR();if(!planWorker)planWorker=await Tesseract.createWorker('eng',1,{logger:m=>{if(planBusy&&m.status==='recognizing text')msg('数字を読み取り中 '+Math.round(m.progress*100)+'%')}});await planWorker.setParameters({tessedit_pageseg_mode:'6'});const c=document.createElement('canvas'),factor=Math.min(5,Math.max(1,180/region.h)),pad=16;c.width=Math.max(1,Math.round(region.w*factor))+pad*2;c.height=Math.max(1,Math.round(region.h*factor))+pad*2;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.drawImage(planSource,region.x,region.y,region.w,region.h,pad,pad,c.width-pad*2,c.height-pad*2);const {data}=await planWorker.recognize(c);if(version!==planVersion||planMode!=='crop')return;const values=parsePlanNumbers(data.text||'');$('cropValues').replaceChildren();values.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v.toLocaleString('ja-JP')+' mm';$('cropValues').append(o)});$('cropText').textContent=data.text||'';$('cropResults').hidden=false;msg(values.length?'候補 '+values.length+' 件。原図と照合して選択してください。':'数字を検出できませんでした。範囲を狭めるか回転して読み直してください。')}catch(e){msg('OCRに失敗しました。通信状態を確認して再試行してください。');if(planWorker){try{await planWorker.terminate()}catch{}planWorker=null}}finally{planBusy=false;$('readCrop').disabled=false}}
+async function readCropOCR(){if(!planCrop||planBusy)return;const version=planVersion,region={...planCrop};const pdfValues=pdfTextInRegion(region);if(pdfValues.length){$('cropValues').replaceChildren();pdfValues.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v.toLocaleString('ja-JP')+' mm';$('cropValues').append(o)});$('cropText').textContent=pdfValues.join(', ');$('cropResults').hidden=false;msg('PDF文字から寸法候補 '+pdfValues.length+' 件を取得しました。原図と照合してください。');return}planBusy=true;$('readCrop').disabled=true;msg('選択範囲を読み取り中…');try{await loadPlanOCR();if(!planWorker)planWorker=await Tesseract.createWorker('eng',1,{logger:m=>{if(planBusy&&m.status==='recognizing text')msg('数字を読み取り中 '+Math.round(m.progress*100)+'%')}});await planWorker.setParameters({tessedit_pageseg_mode:'6'});const c=document.createElement('canvas'),factor=Math.min(5,Math.max(1,180/region.h)),pad=16;c.width=Math.max(1,Math.round(region.w*factor))+pad*2;c.height=Math.max(1,Math.round(region.h*factor))+pad*2;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.drawImage(planSource,region.x,region.y,region.w,region.h,pad,pad,c.width-pad*2,c.height-pad*2);const {data}=await planWorker.recognize(c);if(version!==planVersion||planMode!=='crop')return;const values=parsePlanNumbers(data.text||'');$('cropValues').replaceChildren();values.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v.toLocaleString('ja-JP')+' mm';$('cropValues').append(o)});$('cropText').textContent=data.text||'';$('cropResults').hidden=false;msg(values.length?'候補 '+values.length+' 件。原図と照合して選択してください。':'数字を検出できませんでした。範囲を狭めるか回転して読み直してください。')}catch(e){msg('OCRに失敗しました。通信状態を確認して再試行してください。');if(planWorker){try{await planWorker.terminate()}catch{}planWorker=null}}finally{planBusy=false;$('readCrop').disabled=false}}
 function applyCrop(){const v=$('cropValues').value;if(v===''){msg('数字を確認してください。');return}$( $('cropTarget').value ).value=v;msg(v+' mm を選択欄に反映しました。原図と照合してください。')}
 function addPlanOpening(){const vals=['ox','oy','ow','oh'].map(k=>$(k).value.trim());if(vals.some(v=>v===''||!Number.isFinite(+v))||+vals[0]<0||+vals[1]<0||+vals[2]<=0||+vals[3]<=0){alert('開口寸法を確認してください');return}$('op').value=($('op').value.trim()?$('op').value.trim()+';':'')+vals.join(',');$('ow').value=$('oh').value='';msg('開口を施工面入力欄に追加しました。')}
 </script>
@@ -248,9 +395,9 @@ function setAllAuto(kind,state){autoRows.forEach(r=>{if(kind==='all'||r.kind===k
 function addAutoRow(kind){autoRows.push({kind,selected:true,ext:false,w:0,height:kind==='wall'?null:0,faces:kind==='wall'?2:1,opening:'',geom:null});renderAuto()}
 function drawAuto(g){if(!autoReady||!autoRows.length)return;g.save();let font=Math.max(18,planCanvasEl.width/95);g.font='bold '+font+'px sans-serif';g.lineWidth=Math.max(3,planCanvasEl.width/500);function tag(s,x,y,color){g.fillStyle='white';let w=g.measureText(s).width;g.fillRect(x-3,y-font,w+6,font+4);g.fillStyle=color;g.fillText(s,x,y)}autoRows.forEach((r,i)=>{if(!r.selected||!r.geom||r.kind!=='ceiling')return;let q=r.geom;g.fillStyle='rgba(20,170,106,0.15)';g.fillRect(q.x1,q.y1,q.x2-q.x1,q.y2-q.y1);g.strokeStyle='#16855c';g.strokeRect(q.x1,q.y1,q.x2-q.x1,q.y2-q.y1);tag('T'+(i+1),(q.x1+q.x2)/2,(q.y1+q.y2)/2,'#16855c')});autoRows.forEach((r,i)=>{if(!r.selected||!r.geom||r.kind!=='wall')return;let q=r.geom,col=r.ext?'#146db0':'#d07316';g.strokeStyle=col;g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke();tag('W'+(i+1),(q.x1+q.x2)/2,(q.y1+q.y2)/2,col)});g.restore()}
 function renderAuto(){let list=$('autoRows');list.replaceChildren();for(let i=0;i<autoRows.length;i++){let r=autoRows[i],card=document.createElement('div');card.style.cssText='padding:8px;border-bottom:1px solid #d1e1e1;margin:4px 0';let title=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=r.selected;check.onchange=()=>{r.selected=check.checked;updateAutoSummary();renderPlan()};title.append(check,document.createTextNode((r.kind==='wall'?'W':'T')+(i+1)+' '+(r.kind==='wall'?(r.ext?'外壁推定':'間仕切り候補'):'天井区画')+(r.geom?'':'（手入力）')));title.style.fontWeight='bold';card.append(title,document.createElement('br'));function field(label,key,value,placeholder){let lab=document.createElement('label');lab.textContent=label;let inp=document.createElement('input');inp.type='number';inp.min='0';inp.value=value??'';inp.placeholder=placeholder||'';inp.style.width='91px';inp.oninput=()=>{r[key]=inp.value===''?null:+inp.value;updateAutoSummary()};lab.append(inp);card.append(lab)}field('幅 mm','w',r.w);field(r.kind==='wall'?'高さ mm':'奥行 mm','height',r.height,r.kind==='wall'?'共通高さ':'');if(r.kind==='wall'){let lab=document.createElement('label');lab.textContent='面数';let sel=document.createElement('select');for(let n of [1,2]){let o=document.createElement('option');o.value=n;o.textContent=n+' 面';sel.append(o)}sel.value=r.faces;sel.onchange=()=>{r.faces=+sel.value;updateAutoSummary()};lab.append(sel);card.append(lab)}let lab=document.createElement('label');lab.style.display='block';lab.textContent='開口 ';let input=document.createElement('input');input.placeholder='X,Y,幅,高さ';input.value=r.opening;input.style.width='60%';input.onchange=()=>{r.opening=input.value;updateAutoSummary()};lab.append(input);card.append(lab);list.append(card)}updateAutoSummary();renderPlan()}
-function buildAutoFaces(){let out=[],invalid=0;for(let [i,r] of autoRows.entries()){if(!r.selected)continue;let w=+r.w,l=r.height!=null&&r.height!==''?+r.height:r.kind==='wall'?+$('h').value:0,o=r.opening.trim()?r.opening.split(';').map(s=>s.split(',').map(Number)):[];if(!(w>0&&l>0&&w<=100000&&l<=100000)||o.some(a=>a.length!==4||a.some(x=>!Number.isFinite(x)||x<0)||a[2]<=0||a[3]<=0||a[0]+a[2]>w||a[1]+a[3]>l)){invalid++;continue}let n=r.kind==='wall'?r.faces:1;for(let j=0;j<n;j++)out.push({n:(r.kind==='wall'?'W':'T')+(i+1)+(n>1?' 面'+(j+1):''),k:r.kind==='wall'?'壁':'天井',w,l,o,autoImported:true})}return {out,invalid}}
+function buildAutoFaces(){let out=[],invalid=0;for(let [i,r] of autoRows.entries()){if(!r.selected)continue;let w=+r.w,l=r.height!=null&&r.height!==''?+r.height:r.kind==='wall'?+$('h').value:0,o=r.opening.trim()?r.opening.split(';').map(s=>s.split(',').map(Number)):[];if(!(w>0&&l>0&&w<=100000&&l<=100000)||o.some(a=>a.length!==4||a.some(x=>!Number.isFinite(x)||x<0)||a[2]<=0||a[3]<=0||a[0]+a[2]>w||a[1]+a[3]>l)){invalid++;continue}let n=r.kind==='wall'?r.faces:1;for(let j=0;j<n;j++)out.push({n:(planImportLabel?planImportLabel+' ':'')+(r.kind==='wall'?'W':'T')+(i+1)+(n>1?' 面'+(j+1):''),k:r.kind==='wall'?'壁':'天井',w,l,o,autoImported:true,importKey:planImportKey})}return {out,invalid}}
 function updateAutoSummary(){if(!autoReady)return;let {out,invalid}=buildAutoFaces();let area=k=>out.filter(f=>f.k===k).reduce((s,f)=>s+f.w*f.l,0)/1e6,wall=area('壁'),ceiling=area('天井');let saved=F;let counts=[];try{F=out;for(let b of boardOptions(true)){try{let v=out.length?solve(b.L,b.W).B.length:0;counts.push(b.label+' '+v+' 枚')}catch(e){counts.push(b.label+'：'+e.message)}}}finally{F=saved}let box=$('autoSummary');box.replaceChildren();let a=document.createElement('div');a.textContent='壁 '+wall.toFixed(2)+'㎡／天井 '+ceiling.toFixed(2)+'㎡（開口控除前）';let b=document.createElement('div');b.textContent='概算：'+(counts.join(' ／ ')||'自由寸法を確認');box.append(a,b);let c=document.createElement('small');c.textContent=invalid?'寸法未入力・無効 '+invalid+'件（枚数に未反映）。':'候補による概算です。未検出・開口・実寸を必ず確認。';box.append(c)}
-function confirmAuto(){const {out,invalid}=buildAutoFaces();if(invalid){alert('選択中の候補に未入力・無効な寸法があります');return}if(!out.length){alert('候補を選択してください');return}editSyncImported=true;F=F.filter(f=>!f.autoImported).concat(out);show();calc();$('result').scrollIntoView({behavior:'smooth'});$('autoStatus').textContent='確認した候補を施工面に取り込みました（'+out.length+'面）。'}
+function confirmAuto(){const {out,invalid}=buildAutoFaces();if(invalid){alert('選択中の候補に未入力・無効な寸法があります');return}if(!out.length){alert('候補を選択してください');return}editSyncImported=true;replaceImportedFaces(out);show();calc();$('result').scrollIntoView({behavior:'smooth'});$('autoStatus').textContent='確認した候補を施工面に取り込みました（'+out.length+'面）。'}
 
 </script>
 <script>
@@ -296,7 +443,7 @@ function dimLines(c,axis){let W=c.width,H=c.height,p=c.getContext('2d').getImage
 const runs=[],min=Math.max(45,W*.07),gap=Math.max(2,Math.round(2*u));for(let y=0;y<H;y++){let a=-1,b=-1,n=0;const flush=()=>{if(a>=0&&b-a>=min&&n/(b-a+1)>.87)runs.push({a,b,y,n});a=b=-1;n=0};for(let x=0;x<W;x++)if(m[y*W+x]){if(a<0||x-b>gap){flush();a=x}b=x;n++}flush()}
 let merged=[];for(let q of runs){let hit=merged.find(r=>Math.abs(r.y-q.y)<=2*u&&Math.abs(r.a-q.a)<6*u&&Math.abs(r.b-q.b)<6*u);if(!hit)merged.push(q);else if(q.n>hit.n)Object.assign(hit,q)}
 function dot(x,y){let d=Math.max(2,Math.round(3*u)),n=0,k=0;for(let yy=-d;yy<=d;yy++)for(let xx=-d;xx<=d;xx++){n+=m[(Math.round(y)+yy)*W+Math.round(x)+xx]||0;k++}return n/k}let result=[];for(let r of merged){let {a,b,y}=r;if(y<14*u||y>H-10*u||b-a>W*.97)continue;let pts=[],start=-1,last=-1;let d=Math.max(3,Math.round(3*u));for(let x=a;x<=b;x++){let up=0,down=0;for(let k=1;k<=d+2;k++){up+=m[(y-k)*W+x]||0;down+=m[(y+k)*W+x]||0}let mark=(up>=d&&down>=d)||(up>=d+1||down>=d+1);if(mark){if(start<0)start=x;last=x}else if(start>=0){if(last-start<9*u)pts.push((start+last)/2);start=-1}}if(start>=0&&last-start<9*u)pts.push((start+last)/2);let ends=[...pts.filter(t=>t>=a-3*u&&t<=b+3*u)];if(!ends.some(t=>Math.abs(t-a)<8*u)||!ends.some(t=>Math.abs(t-b)<8*u))continue;ends=ends.filter((t,i)=>i===0||t-ends[i-1]>8*u);if(ends.length<2||ends.length>40)continue;let lo=ends[0],hi=ends[ends.length-1];if(hi-lo<(b-a)*.9)continue;
-for(let i=0;i<ends.length-1;i++){let x1=ends[i],x2=ends[i+1],len=x2-x1;if(len<20*u)continue;let cropH=Math.max(14,Math.min(52*u,len*.72));let x=Math.max(0,x1+2*u),w=Math.min(W-x,x2-x1-4*u),yy=Math.max(0,y-cropH);if(w<12||y-yy<9)continue;let ink=0;for(let v=Math.ceil(yy);v<y-2*u;v++)for(let z=Math.ceil(x);z<x+w;z++)ink+=m[v*W+z];if(ink<8*u*u||ink/(w*cropH)>.22)continue;let pt=t=>axis==='x'?{x:t,y}:{x:y,y:planSource.height-t};result.push({axis,points:[pt(x1),pt(x2)],len,crop:{x,y:yy,w,h:Math.max(1,y-2*u-yy)},score:Math.log1p(hi-lo)+Math.min(ends.length,12)*.16+5*Math.min(dot(x1,y),dot(x2,y))-Math.abs(ink/(w*cropH)-.055)*4,mm:null,confidence:0,selected:false})}}
+for(let i=0;i<ends.length-1;i++){let x1=ends[i],x2=ends[i+1],len=x2-x1;if(len<20*u)continue;let cropH=Math.max(14,Math.min((typeof planFile!=='undefined'&&isPdfFile(planFile)&&!planPdfText.length?80:52)*u,len*.72));let x=Math.max(0,x1+2*u),w=Math.min(W-x,x2-x1-4*u),yy=Math.max(0,y-cropH);if(w<12||y-yy<9)continue;let ink=0;for(let v=Math.ceil(yy);v<y-2*u;v++)for(let z=Math.ceil(x);z<x+w;z++)ink+=m[v*W+z];if(ink<8*u*u||ink/(w*cropH)>.22)continue;let pt=t=>axis==='x'?{x:t,y}:{x:y,y:planSource.height-t};result.push({axis,points:[pt(x1),pt(x2)],len,crop:{x,y:yy,w,h:Math.max(1,y-2*u-yy)},score:Math.log1p(hi-lo)+Math.min(ends.length,12)*.16+5*Math.min(dot(x1,y),dot(x2,y))-Math.abs(ink/(w*cropH)-.055)*4,mm:null,confidence:0,selected:false})}}
 result.sort((a,b)=>b.score-a.score);let unique=[];for(let r of result){if(!unique.some(q=>Math.abs(q.points[0].x-r.points[0].x)<6*u&&Math.abs(q.points[0].y-r.points[0].y)<5*u&&Math.abs(q.points[1].x-r.points[1].x)<6*u&&Math.abs(q.points[1].y-r.points[1].y)<5*u))unique.push(r)}return unique.slice(0,110)}
 function dimThumb(r,c){let q=r.crop,t=document.createElement('canvas');let factor=Math.min(3,200/q.w);t.width=Math.max(1,Math.round(q.w*factor));t.height=Math.max(1,Math.round(q.h*factor));let g=t.getContext('2d');g.fillStyle='white';g.fillRect(0,0,t.width,t.height);g.drawImage(c,q.x,q.y,q.w,q.h,0,0,t.width,t.height);return t}
 function dimAtlas(rows,c){let a=document.createElement('canvas'),tiles=[],W=1000,x=8,y=8,rowH=0;for(let r of rows){let q=r.crop,f=Math.min(4,Math.max(1,85/q.h),380/q.w),w=Math.ceil(q.w*f)+20,h=Math.ceil(q.h*f)+20;if(x+w>W){x=8;y+=rowH+12;rowH=0}tiles.push({r,x,y,w,h});x+=w+16;rowH=Math.max(rowH,h)}a.width=W;a.height=Math.max(1,y+rowH+8);let g=a.getContext('2d');g.fillStyle='white';g.fillRect(0,0,a.width,a.height);for(let t of tiles){let q=t.r.crop;g.drawImage(c,q.x,q.y,q.w,q.h,t.x+10,t.y+10,t.w-20,t.h-20)}return {a,tiles}}
@@ -400,14 +547,16 @@ async function scanDimensions(){
   await new Promise(r=>setTimeout(r,25));
   let cs={x:dimAxisCanvas(false),y:dimAxisCanvas(true)};
   for(let axis of ['x','y'])dimCandidates.push(...dimLines(cs[axis],axis));
-  dimCandidates.forEach((r,i)=>{r.id=i+1;r.focus=dimTextBox(r,cs[r.axis]);r.thumb=dimThumb(r,cs[r.axis])});
+  dimCandidates.forEach((r,i)=>{r.id=i+1;r.focus=dimTextBox(r,cs[r.axis]);r.thumb=dimThumb(r,cs[r.axis]);const direct=pdfTextForDimension(r);if(direct){r.mm=direct;r.confidence=100;r.ocrMethod='pdfText';const t=dimFocusImage(r,cs[r.axis]);if(t)r.thumb=t}});
   if(v!==planVersion)return;dimRender();
   if(!dimCandidates.length){$('dimStatus').textContent='寸法線が見つかりません。従来の基準点設定や範囲指定OCRを使用してください。';return}
   $('dimStatus').textContent='寸法線 '+dimCandidates.length+' 件。数字認識を準備中…';
-  await loadPlanOCR();if(!planWorker)planWorker=await Tesseract.createWorker('eng',1);
-  await planWorker.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:'0123456789,'});
+  if(dimCandidates.some(r=>!r.mm)){
+   await loadPlanOCR();if(!planWorker)planWorker=await Tesseract.createWorker('eng',1);
+   await planWorker.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:'0123456789,'});
+  }
   for(let axis of ['x','y']){
-   let rs=dimCandidates.filter(r=>r.axis===axis);if(!rs.length)continue;
+   let rs=dimCandidates.filter(r=>r.axis===axis&&!r.mm);if(!rs.length)continue;
    let label=axis==='x'?'横':'縦';
    $('dimStatus').textContent=label+'寸法を読み取り中…';
    for(let offset=0;offset<rs.length;offset+=36){
@@ -439,17 +588,17 @@ async function scanDimensions(){
    }
   }
   dimSuggestions();if(v!==planVersion)return;dimRender();
-  let count=dimCandidates.filter(r=>r.mm).length,enhanced=dimCandidates.filter(r=>r.ocrMethod&&r.ocrMethod!=='normal').length;
-  $('dimStatus').textContent='寸法線 '+dimCandidates.length+' 件、数字 '+count+' 件（拡大認識 '+enhanced+'件）。原図と一致する候補だけチェックしてください。未読は手入力できます。';
+  let count=dimCandidates.filter(r=>r.mm).length,pdfCount=dimCandidates.filter(r=>r.ocrMethod==='pdfText').length,enhanced=dimCandidates.filter(r=>r.ocrMethod==='focus'||r.ocrMethod==='detail').length;
+  $('dimStatus').textContent='寸法線 '+dimCandidates.length+' 件、数字 '+count+' 件（PDF文字 '+pdfCount+'件・拡大認識 '+enhanced+'件）。原図と一致する候補だけチェックしてください。未読は手入力できます。';
  }catch(e){
-  if(v===planVersion){$('dimStatus').textContent='数字の自動認識に失敗しました。検出した寸法線の拡大画像を見て数値を入力できます。';dimRender()}
+  if(v===planVersion){$('dimStatus').textContent='数字の自動認識に失敗しました。検出した寸法線の拡大画像を見て数値を入力できます。';dimSuggestions();dimRender()}
   if(planWorker){try{await planWorker.terminate()}catch{}planWorker=null}
  }finally{
   if(planWorker){try{await planWorker.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'6'})}catch{}}
   planBusy=false;$('dimScan').disabled=false;
  }
 }
-function dimRender(){let list=$('dimRows');list.replaceChildren();$('dimReview').hidden=!dimCandidates.length;for(let axis of ['x','y']){let h=document.createElement('h4');h.textContent=axis==='x'?'横寸法':'縦寸法';h.style.margin='8px 0';list.append(h);let rs=dimCandidates.filter(r=>r.axis===axis).sort((a,b)=>Number(!!b.mm)-Number(!!a.mm)||(b.agree||0)-(a.agree||0)||b.score-a.score);for(let r of rs.filter((r,i)=>i<60||r.mm||r.selected)){let row=document.createElement('div');row.style.cssText='padding:6px;border-bottom:1px solid #ddd;display:flex;align-items:center;flex-wrap:wrap;gap:4px';let lab=document.createElement('label'),ck=document.createElement('input');ck.type='checkbox';ck.checked=r.selected;ck.onchange=()=>{r.selected=ck.checked;dimUpdate();renderPlan()};lab.append(ck,document.createTextNode('D'+r.id));let n=document.createElement('input');n.type='number';n.min='100';n.max='100000';n.inputMode='numeric';n.placeholder='未読';n.value=r.mm||'';n.style.width='92px';n.setAttribute('aria-label','D'+r.id+' 寸法 mm');n.oninput=()=>{r.mm=+n.value||null;dimUpdate();renderPlan()};let t=r.thumb;t.style.cssText='max-width:120px;max-height:52px;object-fit:contain;border:1px solid #ddd';let detail=document.createElement('small');detail.textContent=r.ocrConflict?'要確認：別候補 '+r.altMm+' mm':r.confidence?(r.ocrMethod&&r.ocrMethod!=='normal'?'拡大認識 ':'認識 ')+Math.round(r.confidence)+'%':'';let jump=document.createElement('button');jump.type='button';jump.textContent='位置';jump.style.padding='6px';jump.onclick=()=>{let p=r.points[0],q=r.points[1];$('planZoom').value=3;setZoom();let view=$('planViewport'),rect=planCanvasEl.getBoundingClientRect();view.scrollLeft=(p.x+q.x)/2*rect.width/planCanvasEl.width-view.clientWidth/2;view.scrollTop=(p.y+q.y)/2*rect.height/planCanvasEl.height-view.clientHeight/2;view.scrollIntoView({block:'center',behavior:'smooth'});r.highlight=true;renderPlan();setTimeout(()=>{r.highlight=false;renderPlan()},2500)};row.append(lab,t,n,document.createTextNode('mm'),detail,jump);list.append(row)}}dimUpdate();renderPlan()}
+function dimRender(){let list=$('dimRows');list.replaceChildren();$('dimReview').hidden=!dimCandidates.length;for(let axis of ['x','y']){let h=document.createElement('h4');h.textContent=axis==='x'?'横寸法':'縦寸法';h.style.margin='8px 0';list.append(h);let rs=dimCandidates.filter(r=>r.axis===axis).sort((a,b)=>Number(!!b.mm)-Number(!!a.mm)||(b.agree||0)-(a.agree||0)||b.score-a.score);for(let r of rs.filter((r,i)=>i<60||r.mm||r.selected)){let row=document.createElement('div');row.style.cssText='padding:6px;border-bottom:1px solid #ddd;display:flex;align-items:center;flex-wrap:wrap;gap:4px';let lab=document.createElement('label'),ck=document.createElement('input');ck.type='checkbox';ck.checked=r.selected;ck.onchange=()=>{r.selected=ck.checked;dimUpdate();renderPlan()};lab.append(ck,document.createTextNode('D'+r.id));let n=document.createElement('input');n.type='number';n.min='100';n.max='100000';n.inputMode='numeric';n.placeholder='未読';n.value=r.mm||'';n.style.width='92px';n.setAttribute('aria-label','D'+r.id+' 寸法 mm');n.oninput=()=>{r.mm=+n.value||null;dimUpdate();renderPlan()};let t=r.thumb;t.style.cssText='max-width:120px;max-height:52px;object-fit:contain;border:1px solid #ddd';let detail=document.createElement('small');detail.textContent=r.ocrConflict?'要確認：別候補 '+r.altMm+' mm':r.ocrMethod==='pdfText'?'PDF文字':r.confidence?(r.ocrMethod&&r.ocrMethod!=='normal'?'拡大認識 ':'認識 ')+Math.round(r.confidence)+'%':'';let jump=document.createElement('button');jump.type='button';jump.textContent='位置';jump.style.padding='6px';jump.onclick=()=>{let p=r.points[0],q=r.points[1];$('planZoom').value=3;setZoom();let view=$('planViewport'),rect=planCanvasEl.getBoundingClientRect();view.scrollLeft=(p.x+q.x)/2*rect.width/planCanvasEl.width-view.clientWidth/2;view.scrollTop=(p.y+q.y)/2*rect.height/planCanvasEl.height-view.clientHeight/2;view.scrollIntoView({block:'center',behavior:'smooth'});r.highlight=true;renderPlan();setTimeout(()=>{r.highlight=false;renderPlan()},2500)};row.append(lab,t,n,document.createTextNode('mm'),detail,jump);list.append(row)}}dimUpdate();renderPlan()}
 function dimChosen(axis){let rs=dimCandidates.filter(r=>r.axis===axis&&r.selected);if(!rs.length||rs.some(r=>!Number.isFinite(r.mm)||r.mm<100||r.mm>100000||r.len<1))return null;let sorted=rs.map(r=>r.mm/r.len).sort((a,b)=>a-b),m=sorted[Math.floor(sorted.length/2)];return {rs,ratio:rs.reduce((s,r)=>s+r.mm,0)/rs.reduce((s,r)=>s+r.len,0),conflict:sorted.some(n=>Math.abs(n/m-1)>.05)}}
 function dimUpdate(){let a=dimChosen('x'),b=dimChosen('y'),status=[];for(let [k,d] of [['x',a],['y',b]]){let label=k==='x'?'横':'縦';status.push(!d?label+'：未確認':d.conflict?label+'：選択寸法に5%以上の不一致':label+'：'+d.rs.length+'件／'+d.ratio.toFixed(3)+' mm/px');if(d&&planScale[k]&&Math.abs(d.ratio/planScale[k]-1)>.05)status.push(label+'：現在の基準と5%以上相違')}if(a&&b&&Math.abs(a.ratio/b.ratio-1)>.08)status.push('横と縦の縮尺差が8%以上：数字・写真の歪みを確認');$('dimCheck').textContent=status.join(' ／ ');$('dimApply').disabled=!(a&&b&&!a.conflict&&!b.conflict)}
 function applyDimensions(){if(planBusy||dimScanVersion!==planVersion)return;let a=dimChosen('x'),b=dimChosen('y');if(!a||!b||a.conflict||b.conflict)return;let mismatch=['x','y'].some(k=>planScale[k]&&Math.abs((k==='x'?a:b).ratio/planScale[k]-1)>.05);if(mismatch&&!confirm('現在の基準寸法と5%以上の差があります。原図確認済みの寸法に更新しますか？'))return;if(autoRows.length&&!mismatch&&!confirm('現在の自動候補と編集内容を再計算しますか？'))return;dimAccepted=[...a.rs,...b.rs].map(r=>({...r,points:r.points.map(p=>({...p}))}));planScale={x:a.ratio,y:b.ratio};planCalLines={x:null,y:null};planPoints=[];lastCommittedPoint=null;calibrationText();setMode('wall');msg('確認した図面寸法で壁・天井を自動計算しました。候補を原図と照合してください。');generateAuto()}
@@ -467,7 +616,7 @@ function editButtons(){document.querySelectorAll('[data-edit]').forEach(b=>{b.st
 function editSay(s){$('editStatus').textContent=s;msg(s)}
 function startEdit(m){if(!(planScale.x>0&&planScale.y>0)){editSay('先に横・縦の基準を設定してください。');return}setMode('move');editMode=m;editPoints=[];editTarget=null;editButtons();let hints={toggleWall:'対象の壁をタップ：除外・復帰',cutWall:'除外したい壁区間の始点と終点を同じ壁上で指定',addWall:'追加する壁の両端を指定',opening:'窓・ドアの高さと下端を入力し、同じ壁上で左右の端を指定',faces:'壁をタップして片面・両面を切替',toggleCeiling:'天井の内側をタップ：除外・復帰',cutCeiling:'除外する長方形の対角2点を指定（複数区画対応）',addCeiling:'追加する天井の対角2点を指定'};editSay(hints[m]);renderPlan()}
 function editSave(){editHistory.push({rows:JSON.parse(JSON.stringify(autoRows)),ready:autoReady});if(editHistory.length>30)editHistory.shift();editButtons()}
-function editFinish(s){editPoints=[];editTarget=null;lastCommittedPoint=null;autoReady=true;$('autoBox').hidden=false;$('autoStatus').textContent='編集後の候補：壁 '+autoRows.filter(r=>r.kind==='wall'&&r.selected).length+' ／ 天井 '+autoRows.filter(r=>r.kind==='ceiling'&&r.selected).length;editButtons();renderAuto();if(editSyncImported){let {out,invalid}=buildAutoFaces();if(!invalid){F=F.filter(f=>!f.autoImported).concat(out);show();calc()}else{$('result').textContent='編集後の施工面に未確認の寸法があります。候補一覧を確認してください。';rows=[]}}editSay(s)}
+function editFinish(s){editPoints=[];editTarget=null;lastCommittedPoint=null;autoReady=true;$('autoBox').hidden=false;$('autoStatus').textContent='編集後の候補：壁 '+autoRows.filter(r=>r.kind==='wall'&&r.selected).length+' ／ 天井 '+autoRows.filter(r=>r.kind==='ceiling'&&r.selected).length;editButtons();renderAuto();if(editSyncImported){let {out,invalid}=buildAutoFaces();if(!invalid){replaceImportedFaces(out);show();calc()}else{$('result').textContent='編集後の施工面に未確認の寸法があります。候補一覧を確認してください。';rows=[]}}editSay(s)}
 function undoEdit(){if(!editHistory.length){editSay('取り消せる編集がありません。');return}let h=editHistory.pop();autoRows=h.rows;autoReady=h.ready;editFinish('直前の図面編集を元に戻しました。')}
 function editProject(p,q){const dx=q.x2-q.x1,dy=q.y2-q.y1,d=dx*dx+dy*dy,t=d?Math.max(0,Math.min(1,((p.x-q.x1)*dx+(p.y-q.y1)*dy)/d)):0,x=q.x1+t*dx,y=q.y1+t*dy;return {t,x,y,d:Math.hypot(p.x-x,p.y-y)}}
 function editTolerance(){return Math.max(3,16*planCanvasEl.width/planCanvasEl.getBoundingClientRect().width)}
