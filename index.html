@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>石膏ボード拾い出し Ver.9</title>
+<title>石膏ボード拾い出し Ver.10</title>
 <style>
 body{font:16px system-ui;background:#eef2f5;color:#172b39;max-width:800px;margin:auto;padding:16px}
 section{background:white;border-radius:12px;padding:16px;margin:12px 0}
@@ -65,7 +65,7 @@ h2,h3{line-height:1.4}
 .result-card{min-width:0;overflow:hidden;background:#fff;border:1px solid #b8d3cf;border-radius:14px}
 .result-hero{background:#104e4c;color:white;text-align:center;padding:24px 12px 22px;min-width:0}
 .result-hero h3{font-size:clamp(17px,4.5vw,21px);margin:0;color:#fff;font-weight:700;line-height:1.45}
-.result-number{display:flex;align-items:baseline;justify-content:center;white-space:nowrap;gap:5px;min-width:0;font-size:clamp(72px,20vw,116px);font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.045em;line-height:1.08;margin:10px 0 12px}
+.result-number{display:flex;align-items:baseline;justify-content:center;white-space:nowrap;gap:5px;min-width:0;font-size:clamp(78px,24vw,132px);font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.045em;line-height:1.08;margin:10px 0 12px}
 .result-number span{font-size:25px;letter-spacing:normal;font-weight:700}
 .result-size{font-size:16px;line-height:1.4;color:#e1f0ed}
 .result-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}
@@ -75,8 +75,21 @@ h2,h3{line-height:1.4}
 .result-breakdown>div:last-of-type strong{font-size:18px}
 .result-breakdown small{grid-column:1/-1;display:block;color:#536573;font-size:12px;line-height:1.5;padding:0 2px}
 .result-comparison-note{font-size:13px;color:#536573;margin:0}
-@media(min-width:700px){.result-cards.is-comparison{grid-template-columns:repeat(2,minmax(0,1fr))}.is-comparison .result-number{font-size:clamp(72px,11vw,96px)}}
-@media(max-width:350px){.result-number{font-size:68px}.result-number span{font-size:21px}.result-hero{padding-inline:8px}}
+@media(min-width:700px){.result-cards.is-comparison{grid-template-columns:repeat(2,minmax(0,1fr))}.is-comparison .result-number{font-size:clamp(78px,12vw,104px)}}
+@media(max-width:350px){.result-number{font-size:76px}.result-number span{font-size:21px}.result-hero{padding-inline:8px}}
+/* Ver.10: distinguish the current drawing estimate from confirmed totals. */
+#autoSummary{margin:12px 0 16px;min-width:0}
+.preview-heading{margin:0 0 6px;font-size:20px;color:#164c4a}
+.preview-context{margin:0 0 10px;font-size:14px;color:#31515f;line-height:1.5}
+#autoSummary .result-hero{background:#175b58}
+.preview-warning{padding:10px;border:1px solid #c47230;border-radius:8px;background:#fff3e5;color:#7a360b;font-weight:700;font-size:14px;margin:0 0 10px}
+.preview-area{margin:9px 0 4px;font-size:14px;color:#31515f;font-weight:600}
+.preview-error{padding:12px;background:#fff3e5;color:#7a360b;border-radius:8px;overflow-wrap:anywhere}
+.result-number.is-long{font-size:clamp(60px,18vw,100px)}
+@media(min-width:700px){.is-comparison .result-number.is-long{font-size:clamp(60px,10vw,88px)}}
+.room-total-count{display:flex;flex-direction:column;gap:3px;background:white;border-radius:8px;padding:8px 12px;margin:7px 0;color:#164c4a}
+.room-total-count strong{font-size:32px;font-variant-numeric:tabular-nums;line-height:1.2}
+.room-total-count small{font-size:12px;color:#536573}
 .result-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .result-metric{background:#eef6f5;padding:10px;border-radius:8px}
 .result-metric strong{display:block;font-size:21px;color:#164c4a}
@@ -87,7 +100,7 @@ h2,h3{line-height:1.4}
 [hidden]{display:none!important}
 @media(max-width:440px){section{padding:12px} .step-nav button{font-size:12px} .step-nav button span{font-size:17px}}
 </style>
-<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.9</small></h1>
+<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.10</small></h1>
 <nav class="step-nav" aria-label="拾い出しの手順">
 <button type="button" id="step1" onclick="goStep(1)" aria-current="step"><span>1</span>図面選択</button>
 <button type="button" id="step2" onclick="goStep(2)" disabled><span>2</span>寸法確認</button>
@@ -149,8 +162,9 @@ h2,h3{line-height:1.4}
 <section id="autoBox" hidden style="border:2px solid #a3d5cf">
 <h2 style="margin-top:0">施工範囲の確認・修正</h2>
 <p id="autoStatus" role="status" aria-live="polite">図面寸法の確認後に自動計算します。</p>
+<div id="autoSummary" aria-label="自動認識直後の合計枚数"></div>
 <div style="display:flex;gap:5px;flex-wrap:wrap"><button type="button" onclick="generateAuto()">自動再検出</button><button type="button" onclick="setAllAuto('wall',true)">壁を全選択</button><button type="button" onclick="setAllAuto('ceiling',true)">天井を全選択</button><button type="button" onclick="setAllAuto('all',false)">全選択解除</button></div>
-<div style="padding:8px;background:#f0f7f7;border-radius:8px;margin:8px 0"><label>壁線の認識 <select id="roomDetectMode"><option value="auto">カラー＋白黒（推奨）</option><option value="color">色付きのみ（従来）</option><option value="mono">白黒のみ</option></select></label><label>建具の推定開口 <select id="roomDoorGap"><option value="0">補完しない</option><option value="900">900 mmまで</option><option value="1200" selected>1200 mmまで</option></select></label><div><button type="button" id="roomNameScan" onclick="scanRoomNames()">図面から部屋名を読み取る</button></div><small>設定変更後は「自動再検出」。紫破線は天井区分専用の推定境界。開放空間は「部屋 結合」「部屋 範囲指定」で調整。階段の天井は施工の有無をご確認ください。</small><p id="roomNameStatus" role="status" style="margin:4px 0;font-size:14px"></p></div><div id="autoSummary" style="margin:12px 0;padding:12px;background:#eaf6f4;border-radius:8px;font-weight:bold"></div>
+<div style="padding:8px;background:#f0f7f7;border-radius:8px;margin:8px 0"><label>壁線の認識 <select id="roomDetectMode"><option value="auto">カラー＋白黒（推奨）</option><option value="color">色付きのみ（従来）</option><option value="mono">白黒のみ</option></select></label><label>建具の推定開口 <select id="roomDoorGap"><option value="0">補完しない</option><option value="900">900 mmまで</option><option value="1200" selected>1200 mmまで</option></select></label><div><button type="button" id="roomNameScan" onclick="scanRoomNames()">図面から部屋名を読み取る</button></div><small>設定変更後は「自動再検出」。紫破線は天井区分専用の推定境界。開放空間は「部屋 結合」「部屋 範囲指定」で調整。階段の天井は施工の有無をご確認ください。</small><p id="roomNameStatus" role="status" style="margin:4px 0;font-size:14px"></p></div>
 <div id="roomPanel" style="margin:10px 0" aria-label="部屋別天井集計"></div>
 <small>部屋ごとの色＝天井推定範囲、青線＝外壁室内側、橙線＝間仕切り候補。部屋名・番号と一覧を照合してください。壁線と建具の推定開口から部屋を区分します。家具・階段・吹抜・無着色壁・開口を誤認／見落とす場合があります。</small>
 <details class="fold" id="autoDetail"><summary>壁・天井の個別寸法を確認・修正</summary><div id="autoRows"></div></details>
@@ -197,7 +211,7 @@ h2,h3{line-height:1.4}
 <button id="calculateButton" class="action-main" onclick="calc();$('result').scrollIntoView({behavior:'smooth'})">4. 必要枚数を計算</button>
 <section id=result>施工面を追加してください。</section>
 <button class="action-main" onclick=download()>計算結果をCSV出力</button>
-<div id="resultJump" hidden><button type="button" onclick="goStep(4)" id="resultJumpButton">計算結果を見る</button></div>
+<div id="resultJump" hidden><button type="button" onclick="showQuantityResult()" id="resultJumpButton">計算結果を見る</button></div>
 <script>
 let F=[],rows=[];
 const $=x=>document.getElementById(x);
@@ -340,12 +354,15 @@ out.append(note);
 if(succeeded.length)out.dataset.calculated='true';else delete out.dataset.calculated;
 }
 function resultMetric(host,label,value){let d=document.createElement('div');d.className='result-metric';let t=document.createElement('small');t.textContent=label;let n=document.createElement('strong');n.textContent=value;d.append(t,n);host.append(d)}
-function resultBoardCard(host,b,solved,walls,ceilings){
+function quantityCard(b,count,preview=false){
  let card=document.createElement('article');card.className='result-card';
  let hero=document.createElement('div');hero.className='result-hero';
- let title=document.createElement('h3');title.textContent=b.label+'｜必要ボード合計枚数';hero.append(title);
- let num=document.createElement('div');num.className='result-number';num.textContent=String(solved.B.length);let unit=document.createElement('span');unit.textContent='枚';num.append(unit);hero.append(num);
- let dimensions=document.createElement('div');dimensions.className='result-size';dimensions.textContent=b.W+' × '+b.L+' mm';hero.append(dimensions);card.append(hero);
+ let title=document.createElement('h3');title.textContent=b.label+'｜'+(preview?'概算の合計枚数（未確定）':'必要ボード合計枚数');hero.append(title);
+ let num=document.createElement('div');num.className='result-number'+(String(count).length>=4?' is-long':'');num.textContent=String(count);let unit=document.createElement('span');unit.textContent='枚';num.append(unit);hero.append(num);
+ let dimensions=document.createElement('div');dimensions.className='result-size';dimensions.textContent=b.W+' × '+b.L+' mm';hero.append(dimensions);card.append(hero);return card;
+}
+function resultBoardCard(host,b,solved,walls,ceilings){
+ let card=quantityCard(b,solved.B.length);
  let breakdown=document.createElement('div');breakdown.className='result-breakdown';
  let fmt=n=>n===null?'計算不可':n+' 枚';
  for(let [label,value] of [['壁だけで計算',fmt(roomCount(walls,b))],['天井だけで計算',fmt(roomCount(ceilings,b))],['未使用端材率',(100*(1-solved.area/(solved.B.length*b.W*b.L||1))).toFixed(1)+'%']]){
@@ -670,7 +687,7 @@ function renderRooms(out){
  if(faces.length&&boards.length){let detail=document.createElement('details'),summary=document.createElement('summary');summary.textContent='部屋別 割り付け図';detail.append(summary);let host=document.createElement('div');detail.append(host);function render(){host.replaceChildren();if(detail.open){let t=document.createElement('small');t.textContent='1層目。数字は部屋単独で計算した原板番号。赤破線は開口。';host.append(t);for(let b of boards)roomLayout(host,faces,b)}}detail.open=roomExpanded.has(r.id);detail.ontoggle=()=>{if(detail.open)roomExpanded.add(r.id);else roomExpanded.delete(r.id);render()};if(detail.open)render();card.append(detail)}
  box.append(card)}
  let total=document.createElement('div');total.style.cssText='background:#eaf6f4;padding:10px;border-radius:8px;margin-top:10px';let h=document.createElement('strong');h.textContent='全室天井 '+roomArea(ceils).toFixed(2)+'㎡（端材共有）';total.append(h);
- for(let {b,total:n,sum,valid} of byBoard){let d=document.createElement('div');d.textContent=b.label+'：'+(n===null?'計算不可':n+' 枚')+(valid?' ／ 部屋単独の合計 '+sum+' 枚':'');total.append(d)}
+ for(let {b,total:n,sum,valid} of byBoard){let d=document.createElement('div');d.className='room-total-count';let label=document.createElement('span');label.textContent=b.label+'｜天井のみの合計（端材共有）';let value=document.createElement('strong');value.textContent=n===null?'計算不可':n+' 枚';d.append(label,value);if(valid){let sub=document.createElement('small');sub.textContent='部屋単独の合計 '+sum+' 枚';d.append(sub)}total.append(d)}
  let t=document.createElement('small');t.textContent='この図面ページ内の天井のみ。端材再利用の概算で、最適枚数や切り欠きまで保証するものではありません。';total.append(t);box.append(total)
 }
 
@@ -938,7 +955,22 @@ function addAutoRow(kind){autoRows.push({kind,selected:true,ext:false,w:0,height
 function drawAuto(g){if(!autoReady||!autoRows.length)return;g.save();let font=Math.max(18,planCanvasEl.width/95);g.font='bold '+font+'px sans-serif';g.lineWidth=Math.max(3,planCanvasEl.width/500);function tag(s,x,y,color){g.fillStyle='white';let w=g.measureText(s).width;g.fillRect(x-3,y-font,w+6,font+4);g.fillStyle=color;g.fillText(s,x,y)}autoRows.forEach((r,i)=>{if(!r.selected||!r.geom||r.kind!=='ceiling')return;let q=r.geom;let col=roomColor(r.roomId||'room1');g.fillStyle=col+'26';g.fillRect(q.x1,q.y1,q.x2-q.x1,q.y2-q.y1);let group=autoRows.filter(a=>a.selected&&a.roomId===r.roomId&&a.geom);let largest=group.reduce((a,b)=>((b.geom.x2-b.geom.x1)*(b.geom.y2-b.geom.y1)>(a.geom.x2-a.geom.x1)*(a.geom.y2-a.geom.y1)?b:a),r);if(largest===r){let name=r.roomName||'天井',x=(q.x1+q.x2)/2,y=(q.y1+q.y2)/2;let labelFont=Math.max(10,Math.min(font,font*(q.x2-q.x1-8)/Math.max(1,g.measureText(name).width),(q.y2-q.y1-6)*.65));g.font='bold '+labelFont+'px sans-serif';if(g.measureText(name).width>q.x2-q.x1-6){name=(r.roomStair?'階段 ':'部屋 ')+(Number((r.roomId||'').slice(4))||'');}let width=g.measureText(name).width;g.fillStyle='white';g.fillRect(x-width/2-2,y-labelFont,width+4,labelFont+3);g.fillStyle=col;g.fillText(name,x-width/2,y);g.font='bold '+font+'px sans-serif'}});for(let room of roomGroups()){let rects=room.rows.filter(r=>r.selected&&r.geom).map(r=>r.geom);g.strokeStyle=roomColor(room.id);g.beginPath();for(let q of roomOutlineSegments(rects)){g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2)}g.stroke()}autoRows.forEach((r,i)=>{if(!r.selected||!r.geom||r.kind!=='wall')return;let q=r.geom,col=r.ext?'#146db0':'#d07316';g.strokeStyle=col;g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke();tag('W'+(i+1),(q.x1+q.x2)/2,(q.y1+q.y2)/2,col)});g.strokeStyle='#972dba';g.lineWidth=Math.max(2,planCanvasEl.width/650);g.setLineDash([8,5]);for(let q of roomVisibleVirtualLines()){g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.stroke()}g.setLineDash([]);g.restore()}
 function renderAuto(){roomEnsure();let list=$('autoRows');list.replaceChildren();for(let i=0;i<autoRows.length;i++){let r=autoRows[i],card=document.createElement('div');card.style.cssText='padding:8px;border-bottom:1px solid #d1e1e1;margin:4px 0';let title=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=r.selected;check.onchange=()=>{r.selected=check.checked;updateAutoSummary();renderPlan()};title.append(check,document.createTextNode((r.kind==='wall'?'W':'T')+(i+1)+' '+(r.kind==='wall'?(r.ext?'外壁推定':'間仕切り候補'):r.roomName+' 天井区画')+(r.geom?'':'（手入力）')));title.style.fontWeight='bold';card.append(title,document.createElement('br'));function field(label,key,value,placeholder){let lab=document.createElement('label');lab.textContent=label;let inp=document.createElement('input');inp.type='number';inp.min='0';inp.value=value??'';inp.placeholder=placeholder||'';inp.style.width='91px';inp.oninput=()=>{r[key]=inp.value===''?null:+inp.value;updateAutoSummary()};lab.append(inp);card.append(lab)}field('幅 mm','w',r.w);field(r.kind==='wall'?'高さ mm':'奥行 mm','height',r.height,r.kind==='wall'?'共通高さ':'');if(r.kind==='wall'){let lab=document.createElement('label');lab.textContent='面数';let sel=document.createElement('select');for(let n of [1,2]){let o=document.createElement('option');o.value=n;o.textContent=n+' 面';sel.append(o)}sel.value=r.faces;sel.onchange=()=>{r.faces=+sel.value;updateAutoSummary()};lab.append(sel);card.append(lab)}let lab=document.createElement('label');lab.style.display='block';lab.textContent='開口 ';let input=document.createElement('input');input.placeholder='X,Y,幅,高さ';input.value=r.opening;input.style.width='60%';input.onchange=()=>{r.opening=input.value;updateAutoSummary()};lab.append(input);card.append(lab);list.append(card)}updateAutoSummary();renderPlan()}
 function buildAutoFaces(){roomEnsure();let out=[],invalid=0;for(let [i,r] of autoRows.entries()){if(!r.selected)continue;let w=+r.w,l=r.height!=null&&r.height!==''?+r.height:r.kind==='wall'?+$('h').value:0,o=r.opening.trim()?r.opening.split(';').map(s=>s.split(',').map(Number)):[];if(!(w>0&&l>0&&w<=100000&&l<=100000)||o.some(a=>a.length!==4||a.some(x=>!Number.isFinite(x)||x<0)||a[2]<=0||a[3]<=0||a[0]+a[2]>w||a[1]+a[3]>l)){invalid++;continue}let n=r.kind==='wall'?r.faces:1;for(let j=0;j<n;j++)out.push({n:(planImportLabel?planImportLabel+' ':'')+(r.kind==='wall'?'W':r.roomName+' T')+(i+1)+(n>1?' 面'+(j+1):''),k:r.kind==='wall'?'壁':'天井',w,l,o,roomId:r.roomId,roomName:r.roomName,geom:r.kind==='ceiling'&&r.geom?{...r.geom}:null,autoImported:true,importKey:planImportKey})}return {out,invalid}}
-function updateAutoSummary(){if(!autoReady)return;let {out,invalid}=buildAutoFaces();let area=k=>out.filter(f=>f.k===k).reduce((s,f)=>s+f.w*f.l,0)/1e6,wall=area('壁'),ceiling=area('天井');let saved=F;let counts=[];try{F=out;for(let b of boardOptions(true)){try{let v=out.length?solve(b.L,b.W).B.length:0;counts.push(b.label+' '+v+' 枚')}catch(e){counts.push(b.label+'：'+e.message)}}}finally{F=saved}let box=$('autoSummary');box.replaceChildren();let a=document.createElement('div');a.textContent='壁 '+wall.toFixed(2)+'㎡／天井 '+ceiling.toFixed(2)+'㎡（開口控除前）';let b=document.createElement('div');b.textContent='概算：'+(counts.join(' ／ ')||'自由寸法を確認');box.append(a,b);let c=document.createElement('small');c.textContent=invalid?'寸法未入力・無効 '+invalid+'件（枚数に未反映）。':'候補による概算です。未検出・開口・実寸を必ず確認。';box.append(c);renderRooms(out)}
+function updateAutoSummary(){
+ if(!autoReady)return;
+ let {out,invalid}=buildAutoFaces();
+ let area=k=>out.filter(f=>f.k===k).reduce((s,f)=>s+f.w*f.l,0)/1e6,wall=area('壁'),ceiling=area('天井');
+ let saved=F,counts=[],options=boardOptions(true);
+ try{F=out;for(let b of options){try{counts.push({b,n:out.length?solve(b.L,b.W).B.length:0})}catch(e){counts.push({b,error:e.message})}}}finally{F=saved}
+ let box=$('autoSummary');box.replaceChildren();
+ let title=document.createElement('h3');title.className='preview-heading';title.textContent='この図面の概算合計枚数';box.append(title);
+ let intro=document.createElement('p');intro.className='preview-context';intro.textContent='選択中の壁・天井を合わせ、端材を再利用した場合の概算です。まだ確定していません。'+(options.length>1?' 材料サイズ別の比較で、2つの枚数は足しません。':'');box.append(intro);
+ if(invalid){let warning=document.createElement('p');warning.className='preview-warning';warning.textContent='寸法未入力・無効 '+invalid+'件（下の枚数に未反映）。候補一覧で修正してください。';box.append(warning)}
+ let cards=document.createElement('div');cards.className='result-cards'+(options.length>1?' is-comparison':'');box.append(cards);
+ if(!counts.length){let err=document.createElement('p');err.className='preview-error';err.textContent='自由寸法を確認してください。';cards.append(err)}
+ for(let c of counts){if(c.error){let err=document.createElement('p');err.className='preview-error';err.textContent=c.b.label+'：'+c.error;cards.append(err)}else cards.append(quantityCard(c.b,c.n,true))}
+ let a=document.createElement('div');a.className='preview-area';a.textContent='壁 '+wall.toFixed(2)+'㎡／天井 '+ceiling.toFixed(2)+'㎡（開口控除前）';box.append(a);
+ let note=document.createElement('small');note.textContent='未検出の壁・天井、開口、原図の実寸を確認してから施工範囲を確定してください。確定結果には取り込み済みの別ページ・手入力も含まれます。';box.append(note);renderRooms(out)
+}
 function confirmAuto(){const {out,invalid}=buildAutoFaces();if(invalid){alert('選択中の候補に未入力・無効な寸法があります');$('autoDetail').open=true;$('autoDetail').scrollIntoView({behavior:'smooth'});return}if(!out.length){alert('候補を選択してください');return}editSyncImported=true;replaceImportedFaces(out);show();calc();$('result').scrollIntoView({behavior:'smooth'});$('autoStatus').textContent='確認した候補を施工面に取り込みました（'+out.length+'面）。'}
 
 </script>
@@ -1250,9 +1282,12 @@ function refreshSteps(){
  let pending=false;if(reviewing){const {out,invalid}=buildAutoFaces();const imported=F.filter(f=>f.autoImported&&(f.importKey||'image')===planImportKey);pending=!!invalid||!editSyncImported||!ready||JSON.stringify(out)!==JSON.stringify(imported)}
  let active=pending?3:ready?4:calibrated?3:loaded?2:1;
  for(let n=1;n<=4;n++){let b=$('step'+n);if(n===active)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')}
- $('resultJump').hidden=!ready;
- if(ready){let counts=[...$('result').querySelectorAll('.result-card')].map(c=>c.querySelector('h3').textContent.split('｜')[0]+' '+c.querySelector('.result-number').textContent);$('resultJumpButton').textContent=(pending?'確定済みの結果：':'合計枚数：')+counts.join(' ／ ')}
+ const preview=reviewing&&!!$('autoSummary').querySelector('.result-card');
+ const showPreview=preview&&(pending||!ready);
+ $('resultJump').hidden=!ready&&!showPreview;
+ if(ready||showPreview){let counts=[...$(showPreview?'autoSummary':'result').querySelectorAll('.result-card')].map(c=>c.querySelector('h3').textContent.split('｜')[0]+' '+c.querySelector('.result-number').textContent);let button=$('resultJumpButton');button.dataset.view=showPreview?'preview':'result';button.textContent=(showPreview?'概算（未確定）：':pending?'確定済みの結果：':'合計枚数：')+counts.join(' ／ ')}
 }
+function showQuantityResult(){if($('resultJumpButton').dataset.view==='preview'&&!$('autoBox').hidden){$('autoSummary').scrollIntoView({behavior:'smooth',block:'start'})}else goStep(4)}
 const stepObserver=new MutationObserver(refreshSteps);
 for(let id of ['planWork','autoBox','result','calStatus','autoStatus','autoSummary'])stepObserver.observe($(id),{attributes:true,attributeFilter:['hidden'],childList:true,subtree:id!=='planWork'&&id!=='autoBox'});
 refreshSteps();
