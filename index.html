@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>石膏ボード拾い出し Ver.8</title>
+<title>石膏ボード拾い出し Ver.9</title>
 <style>
 body{font:16px system-ui;background:#eef2f5;color:#172b39;max-width:800px;margin:auto;padding:16px}
 section{background:white;border-radius:12px;padding:16px;margin:12px 0}
@@ -60,25 +60,34 @@ h2,h3{line-height:1.4}
 #materialSettings #size{width:100%;box-sizing:border-box;max-width:100%;min-height:48px;margin:5px 0}
 #result{border:2px solid #126b69;overflow-wrap:anywhere}
 .result-overview{display:grid;gap:10px}
-.result-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
-.result-card{min-width:0;background:#104e4c;color:white;border-radius:12px;padding:14px 12px}
-.result-card h3{font-size:16px;margin:0;color:#fff}
-.result-number{font-size:clamp(38px,9vw,58px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.18;margin:6px 0 12px}
-.result-number span{font-size:19px;font-weight:600;margin-left:4px}
-.result-breakdown{border-top:1px solid #508681;padding-top:8px;font-size:14px}
-.result-breakdown div{display:flex;justify-content:space-between;gap:8px}
-.result-breakdown small{display:block;color:#e1f0ed;margin-top:7px;font-size:12px}
+/* Ver.9: full-width quantity hero, with secondary figures below. */
+.result-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.result-card{min-width:0;overflow:hidden;background:#fff;border:1px solid #b8d3cf;border-radius:14px}
+.result-hero{background:#104e4c;color:white;text-align:center;padding:24px 12px 22px;min-width:0}
+.result-hero h3{font-size:clamp(17px,4.5vw,21px);margin:0;color:#fff;font-weight:700;line-height:1.45}
+.result-number{display:flex;align-items:baseline;justify-content:center;white-space:nowrap;gap:5px;min-width:0;font-size:clamp(72px,20vw,116px);font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.045em;line-height:1.08;margin:10px 0 12px}
+.result-number span{font-size:25px;letter-spacing:normal;font-weight:700}
+.result-size{font-size:16px;line-height:1.4;color:#e1f0ed}
+.result-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}
+.result-breakdown>div{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-width:0;padding:10px 5px;text-align:center;background:#eef6f5;border-radius:8px;color:#31515f;font-size:14px}
+.result-breakdown>div strong{font-size:clamp(20px,5vw,26px);line-height:1.25;font-weight:800;color:#164c4a;overflow-wrap:anywhere}
+.result-breakdown>div:last-of-type{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center;padding:10px}
+.result-breakdown>div:last-of-type strong{font-size:18px}
+.result-breakdown small{grid-column:1/-1;display:block;color:#536573;font-size:12px;line-height:1.5;padding:0 2px}
+.result-comparison-note{font-size:13px;color:#536573;margin:0}
+@media(min-width:700px){.result-cards.is-comparison{grid-template-columns:repeat(2,minmax(0,1fr))}.is-comparison .result-number{font-size:clamp(72px,11vw,96px)}}
+@media(max-width:350px){.result-number{font-size:68px}.result-number span{font-size:21px}.result-hero{padding-inline:8px}}
 .result-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .result-metric{background:#eef6f5;padding:10px;border-radius:8px}
 .result-metric strong{display:block;font-size:21px;color:#164c4a}
 .result-room{border-bottom:1px solid #dce6e6;padding:10px 0;overflow-wrap:anywhere}
 #result .fold canvas{display:block;max-width:100%;height:auto}
 #resultJump{position:fixed;z-index:15;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #b8c9cc;padding:7px max(12px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));box-shadow:0 -3px 12px #172b3912}
-#resultJump button{display:block;width:100%;max-width:760px;margin:auto;min-height:48px;font-weight:700;font-size:16px}
+#resultJump button{display:block;width:100%;max-width:760px;margin:auto;min-height:52px;font-weight:800;font-size:18px;line-height:1.35;background:#104e4c}
 [hidden]{display:none!important}
-@media(max-width:440px){section{padding:12px} .step-nav button{font-size:12px} .step-nav button span{font-size:17px} #result .result-card{padding:12px}}
+@media(max-width:440px){section{padding:12px} .step-nav button{font-size:12px} .step-nav button span{font-size:17px}}
 </style>
-<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.8</small></h1>
+<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.9</small></h1>
 <nav class="step-nav" aria-label="拾い出しの手順">
 <button type="button" id="step1" onclick="goStep(1)" aria-current="step"><span>1</span>図面選択</button>
 <button type="button" id="step2" onclick="goStep(2)" disabled><span>2</span>寸法確認</button>
@@ -279,7 +288,8 @@ out.textContent='施工面を追加してください';return
 let boards=boardOptions();if(!boards.length){out.textContent='自由寸法を100〜10000mmで入力してください。';return}
 let header=document.createElement('h2');header.className='step-title';header.textContent='4. 計算結果';out.append(header);
 let overview=document.createElement('div');overview.className='result-overview';out.append(overview);
-let cards=document.createElement('div');cards.className='result-cards';overview.append(cards);
+if(boards.length>1){let compare=document.createElement('p');compare.className='result-comparison-note';compare.textContent='材料サイズ別の合計枚数（どちらか一方を使用する場合の比較）';overview.append(compare)}
+let cards=document.createElement('div');cards.className='result-cards'+(boards.length>1?' is-comparison':'');overview.append(cards);
 let rooms=resultRoomGroups(),wallFaces=F.filter(f=>f.k==='壁'),ceilingFaces=F.filter(f=>f.k==='天井');
 let metrics=document.createElement('div');metrics.className='result-metrics';overview.append(metrics);
 resultMetric(metrics,'壁の面積（開口控除前）',roomArea(wallFaces).toFixed(2)+' ㎡');
@@ -332,14 +342,15 @@ if(succeeded.length)out.dataset.calculated='true';else delete out.dataset.calcul
 function resultMetric(host,label,value){let d=document.createElement('div');d.className='result-metric';let t=document.createElement('small');t.textContent=label;let n=document.createElement('strong');n.textContent=value;d.append(t,n);host.append(d)}
 function resultBoardCard(host,b,solved,walls,ceilings){
  let card=document.createElement('article');card.className='result-card';
- let title=document.createElement('h3');title.textContent=b.label+'｜必要枚数';card.append(title);
- let num=document.createElement('div');num.className='result-number';num.textContent=String(solved.B.length);let unit=document.createElement('span');unit.textContent='枚';num.append(unit);card.append(num);
- let dimensions=document.createElement('div');dimensions.textContent=b.W+' × '+b.L+' mm';card.append(dimensions);
+ let hero=document.createElement('div');hero.className='result-hero';
+ let title=document.createElement('h3');title.textContent=b.label+'｜必要ボード合計枚数';hero.append(title);
+ let num=document.createElement('div');num.className='result-number';num.textContent=String(solved.B.length);let unit=document.createElement('span');unit.textContent='枚';num.append(unit);hero.append(num);
+ let dimensions=document.createElement('div');dimensions.className='result-size';dimensions.textContent=b.W+' × '+b.L+' mm';hero.append(dimensions);card.append(hero);
  let breakdown=document.createElement('div');breakdown.className='result-breakdown';
  let fmt=n=>n===null?'計算不可':n+' 枚';
  for(let [label,value] of [['壁だけで計算',fmt(roomCount(walls,b))],['天井だけで計算',fmt(roomCount(ceilings,b))],['未使用端材率',(100*(1-solved.area/(solved.B.length*b.W*b.L||1))).toFixed(1)+'%']]){
  let line=document.createElement('div'),left=document.createElement('span'),right=document.createElement('strong');left.textContent=label;right.textContent=value;line.append(left,right);breakdown.append(line)}
- let note=document.createElement('small');note.textContent='必要枚数は壁・天井の端材を共用した結果です。単独枚数の足し算とは異なる場合があります。';breakdown.append(note);card.append(breakdown);host.append(card)
+ let note=document.createElement('small');note.textContent='合計枚数は壁・天井の端材を共用した結果です。壁・天井の単独枚数を足した数とは異なる場合があります。';breakdown.append(note);card.append(breakdown);host.append(card)
 }
 function resultRoomGroups(){
  let groups=new Map();for(let f of F){let key=roomFrameKey(f);if(!key)continue;if(!groups.has(key))groups.set(key,{name:f.n.replace(/ T\d+$/,'')||f.roomName,faces:[]});groups.get(key).faces.push(f)}return [...groups.values()]
@@ -1240,7 +1251,7 @@ function refreshSteps(){
  let active=pending?3:ready?4:calibrated?3:loaded?2:1;
  for(let n=1;n<=4;n++){let b=$('step'+n);if(n===active)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')}
  $('resultJump').hidden=!ready;
- if(ready){let counts=[...$('result').querySelectorAll('.result-card')].map(c=>c.querySelector('h3').textContent.split('｜')[0]+' '+c.querySelector('.result-number').textContent);$('resultJumpButton').textContent=(pending?'確定済みの結果：':'計算結果：')+counts.join(' ／ ')}
+ if(ready){let counts=[...$('result').querySelectorAll('.result-card')].map(c=>c.querySelector('h3').textContent.split('｜')[0]+' '+c.querySelector('.result-number').textContent);$('resultJumpButton').textContent=(pending?'確定済みの結果：':'合計枚数：')+counts.join(' ／ ')}
 }
 const stepObserver=new MutationObserver(refreshSteps);
 for(let id of ['planWork','autoBox','result','calStatus','autoStatus','autoSummary'])stepObserver.observe($(id),{attributes:true,attributeFilter:['hidden'],childList:true,subtree:id!=='planWork'&&id!=='autoBox'});
