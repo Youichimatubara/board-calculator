@@ -551,7 +551,11 @@ function roomSnapLines(lines,perp,vertical,gapMm){
  const along=vertical?planScale.y:planScale.x,cross=vertical?planScale.x:planScale.y,ct=Math.max(2,85/cross),at=Math.max(2,100/along);
  let all=mergeRuns(lines.map(l=>({...l})),ct,at),bridges=[];
  // bridge only aligned pieces; no fabricated wall row is created.
- if(gapMm>0){for(let i=0;i<all.length;i++){let a=all[i];for(let j=i+1;j<all.length;j++){let b=all[j];if(Math.abs(a.c-b.c)>ct)continue;let left=a.a<b.a?a:b,right=left===a?b:a,dist=(right.a-left.b)*along;if(dist>100&&dist<=gapMm&&Math.min(left.b-left.a,right.b-right.a)*along>=180){bridges.push({c:(a.c+b.c)/2,a:left.b,b:right.a});a={c:(a.c+b.c)/2,a:Math.min(a.a,b.a),b:Math.max(a.b,b.b)};all[i]=a;all.splice(j--,1)}}}}
+ if(gapMm>0){for(let i=0;i<all.length;i++){let a=all[i];for(let j=i+1;j<all.length;j++){let b=all[j];if(Math.abs(a.c-b.c)>ct)continue;let left=a.a<b.a?a:b,right=left===a?b:a,dist=(right.a-left.b)*along;// A gap between two wall ends is not necessarily a doorway. If either
+ // end already meets an observed perpendicular wall, preserve the junction
+ // instead of bridging across the adjacent circulation space.
+ const junctionAt=end=>perp.some(t=>Math.abs(t.c-end)*along<=100&&t.a<=a.c+ct&&t.b>=a.c-ct&&(t.b-t.a)*cross>=300);
+ if(dist>100&&dist<=gapMm&&Math.min(left.b-left.a,right.b-right.a)*along>=180&&!junctionAt(left.b)&&!junctionAt(right.a)){bridges.push({c:(a.c+b.c)/2,a:left.b,b:right.a});a={c:(a.c+b.c)/2,a:Math.min(a.a,b.a),b:Math.max(a.b,b.b)};all[i]=a;all.splice(j--,1)}}}}
  // Short end gaps at known T-junctions, e.g. doorway at the end of a wall.
  for(let l of all){for(let side of ['a','b']){let end=l[side],best=null;for(let t of perp){if(l.c<t.a-ct||l.c>t.b+ct)continue;let d=t.c-end;if(side==='a'?d>at:d< -at)continue;let distance=Math.abs(d)*along;if(distance>Math.max(100,gapMm))continue;if(!best||distance<best.distance)best={c:t.c,distance}}if(best&&best.distance>0){if(best.distance>100)bridges.push({c:l.c,a:Math.min(end,best.c),b:Math.max(end,best.c)});l[side]=best.c}}}
  return {lines:all,bridges};
@@ -580,7 +584,17 @@ function roomGuidedLines(seed,perp,dark,vertical,gap){
   // wall and if the dark run has fixed structural attachments at its ends.
   const junction=perp.filter(t=>t.c>=l.a-at&&t.c<=l.b+at&&(Math.abs(t.a-l.c)*cross<=100||Math.abs(t.b-l.c)*cross<=100));
   const interiorJunction=junction.some(t=>t.c>l.a+at&&t.c<l.b-at),twoTermini=junction.some(t=>Math.abs(t.c-l.a)<=at)&&junction.some(t=>Math.abs(t.c-l.b)<=at);
-  if((interiorJunction||twoTermini)&&roomAnchored(l,perp,vertical,0))out.push({...l});
+  if((interiorJunction||twoTermini)&&roomAnchored(l,perp,vertical,0)){out.push({...l});continue}
+  // A solid/double-line jamb at one coloured wall endpoint, with its
+  // opposite end anchored to a real coloured wall, is a valid ceiling
+  // boundary even when the door leaf opens into the adjacent hall.
+  // Thin isolated strokes (dimensions, swing arcs, floor joints) cannot qualify.
+  if(!l.thin&&len>=300&&len<=Math.max(1200,gap)&&junction.length&&roomAnchored(l,perp,vertical,0)){
+   let ends=junction.flatMap(t=>[t.a,t.b].map(c=>({c,t}))).filter(({c,t})=>Math.abs(c-l.c)*cross<=100&&Math.min(Math.abs(t.c-l.a),Math.abs(t.c-l.b))*along<=125);
+   ends.sort((a,b)=>Math.abs(a.c-l.c)-Math.abs(b.c-l.c));
+   if(ends.length){let {c,t}=ends[0];let other=Math.abs(t.c-l.a)<Math.abs(t.c-l.b)?l.b:l.a;
+    if(perp.some(q=>q!==t&&Math.abs(q.c-other)*along<=125&&q.a<c-ct&&q.b>c+ct))out.push({...l,c});}
+  }
  }
  return mergeRuns(out,ct,at)
 }
@@ -751,6 +765,11 @@ function generateAuto(){
  roomVirtualLines=roomLineRows([...extraH,...corner.bh,...firstHBridges,...h.bridges],[...extraV,...corner.bv,...v.bridges]);
  // The original colour-only option retains previous detection when gap is zero.
  let grouping=roomCeilingGroups(zones,autoRows,mode==='color'&&door===0?[]:inferred);
+ // Number a room from its first substantial strip, not from a narrow
+ // doorway-side extension. This keeps the reading order of adjacent rooms
+ // stable when recognition corrects an L-shaped hall.
+ const groupAnchor=g=>{const area=q=>(q.x2-q.x1)*(q.y2-q.y1);let max=Math.max(...g.map(area));return g.find(q=>area(q)>=max*.15)||g[0]};
+ grouping.groups.sort((a,b)=>{let p=groupAnchor(a),q=groupAnchor(b);return p.y1-q.y1||p.x1-q.x1});
  for(let group of grouping.groups){let room=newRoom();for(let z of group)autoRows.push({kind:'ceiling',selected:true,w:autoRound(dimensionDistance('x',z.x1,z.x2)),height:autoRound(dimensionDistance('y',z.y1,z.y2)),faces:1,opening:'',geom:z,...room})}
  let stairs=guided?[...roomStairBands(mv.confident,true,zones,v.lines,h.lines),...roomStairBands(mh.confident,false,zones,h.lines,v.lines)]:[];
  let stairCount=roomFlagStairs(stairs,baseH,baseV);
