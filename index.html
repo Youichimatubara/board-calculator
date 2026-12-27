@@ -14,22 +14,21 @@ small{color:#536573}
 </style>
 <h1>石膏ボード拾い出し</h1>
 <section>
-<h2 style="margin:0 0 8px">図面写真・自動寸法認識</h2>
-<label for="ocrFile">写真・PDFを選択</label>
-<input id="ocrFile" type="file" accept="image/*,application/pdf" onchange="preview(this);ocrSelected(this)">
-<label for="ocrCamera" style="display:block">カメラで撮影</label>
-<input id="ocrCamera" type="file" accept="image/*" capture="environment" onchange="preview(this);ocrSelected(this)">
-<div id="photo"></div>
-<div style="display:flex;flex-wrap:wrap;gap:4px"><button id="ocrRun" type="button" disabled onclick="recognizePlan()">寸法を再読み取り</button><button id="ocrRotate" type="button" disabled onclick="rotatePlan()">90°回転して読み取る</button></div>
-<p id="ocrStatus" role="status" aria-live="polite">写真を選ぶと、自動で寸法の数字を読み取ります。</p>
-<div id="ocrResults" hidden>
-<label for="ocrCandidate">認識した寸法候補（mm）</label><select id="ocrCandidate" style="display:block;width:100%"></select>
-<label for="ocrTarget">入力先</label><select id="ocrTarget" style="display:block;width:100%"><option value="w">施工面の幅</option><option value="l">施工面の高さ・奥行</option><option value="h">共通の天井高さ</option><option value="ox">開口 X（左端から）</option><option value="oy">開口 Y（下端から）</option><option value="ow">開口 幅</option><option value="oh">開口 高さ</option></select>
-<button type="button" onclick="applyOCR()">選択した寸法を反映</button>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label>開口X<input id="ox" type="number" min="0" value="0" style="width:85%"></label><label>開口Y<input id="oy" type="number" min="0" value="0" style="width:85%"></label><label>開口幅<input id="ow" type="number" min="1" style="width:85%"></label><label>開口高さ<input id="oh" type="number" min="1" style="width:85%"></label></div><button type="button" onclick="appendOCROpening()">開口を施工面に追加</button>
-<details><summary>読み取り原文</summary><pre id="ocrText" style="overflow-wrap:anywhere"></pre></details>
-</div><small>写真は端末内で文字認識します。初回は認識用プログラムの取得に通信が必要です。壁・窓・扉の位置や縮尺は自動判別しません。候補と原図を必ず照合してください。PDFは参照のみ（スクリーンショットを撮ると認識できます）。</small>
-</section>
+<h2 style="margin:0 0 8px">図面から壁長を拾い出す</h2>
+<label for="planFile">図面の写真を選択</label><input id="planFile" type="file" accept="image/*,application/pdf" onchange="planSelected(this)">
+<label for="planCam" style="display:block">カメラで撮影</label><input id="planCam" type="file" accept="image/*" capture="environment" onchange="planSelected(this)">
+<div id="planWork" hidden>
+<p style="font-size:14px">① 基準寸法を入力 → 横・縦それぞれの寸法線の両端をタップ → ② 壁の両端をタップ → ③ 幅に反映</p>
+<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center"><label>基準寸法 mm <input id="scaleMm" inputmode="decimal" type="number" min="1" placeholder="例 12740" style="width:110px"></label><button type="button" data-mode="x" onclick="setMode('x')">横の基準</button><button type="button" data-mode="y" onclick="setMode('y')">縦の基準</button><button type="button" data-mode="wall" onclick="setMode('wall')">壁長を測る</button><button type="button" data-mode="crop" onclick="setMode('crop')">範囲指定OCR</button></div>
+<p id="calStatus" style="font-size:14px;color:#126b69;font-weight:bold">横：未設定／縦：未設定</p>
+<div style="display:flex;align-items:center;flex-wrap:wrap"><label>拡大 <input id="planZoom" type="range" min="1" max="6" step="0.25" value="1" oninput="setZoom()"></label><span id="zoomLabel">1×</span><button type="button" onclick="rotateDrawing()">90°回転</button><button type="button" onclick="clearCalibration()">基準をリセット</button></div>
+<div id="planViewport" style="overflow:auto;max-height:65vh;border:1px solid #a9b8bf;background:#f5f5f5;overscroll-behavior:contain"><canvas id="planCanvas" style="display:block;width:100%;max-width:none;height:auto;touch-action:pan-x pan-y;cursor:crosshair"></canvas></div>
+<p id="planStatus" role="status" aria-live="polite" style="font-weight:600;color:#126b69;margin-bottom:6px">図面を選択してください。</p>
+<button type="button" onclick="undoPoint()">選択を取り消す</button>
+<div id="measureBox" hidden style="background:#edf6f5;padding:12px;border-radius:8px;margin:8px 0"><label>壁長の推定値（mm）<input id="measureValue" type="number" min="1" style="width:120px;font-weight:bold"></label><button type="button" onclick="applyMeasure()">施工面の幅に反映</button><br><small>図面上の測定値です。仕上げ面・内法など実寸を確認し、必要なら修正してください。</small></div>
+<div id="cropBox" hidden><button type="button" id="readCrop" onclick="readCropOCR()">選択範囲の数字を読む</button><div id="cropResults" hidden><label>寸法候補 <select id="cropValues"></select></label><label>入力先 <select id="cropTarget"><option value="scaleMm">基準寸法</option><option value="w">施工面幅</option><option value="l">施工面高さ・奥行</option><option value="h">天井高さ</option><option value="ox">開口X</option><option value="oy">開口Y</option><option value="ow">開口幅</option><option value="oh">開口高さ</option></select></label><button type="button" onclick="applyCrop()">候補を反映</button><details><summary>OCR原文</summary><pre id="cropText" style="overflow-wrap:anywhere"></pre></details></div></div>
+<details><summary>開口寸法の入力補助</summary><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label>開口X<input id="ox" type="number" min="0" value="0" style="width:85%"></label><label>開口Y<input id="oy" type="number" min="0" value="0" style="width:85%"></label><label>開口幅<input id="ow" type="number" min="1" style="width:85%"></label><label>開口高さ<input id="oh" type="number" min="1" style="width:85%"></label></div><button type="button" onclick="addPlanOpening()">開口を施工面に追加</button></details>
+</div><p id="planFileStatus" role="status" aria-live="polite" style="font-size:14px">図面の数字を無差別に拾わず、指定した寸法線と壁を測定します。</p><small>写真は端末内処理。OCRは初回に認識プログラムの取得が必要です。平らな図面を正面から撮影するかスクリーンショットを使ってください。斜め撮影の台形歪みや仕上げ厚は自動補正しません。PDFは画像にしてから選択してください。</small></section>
 <section>
 板サイズ
 <select id=size>
@@ -184,56 +183,29 @@ a.click()
 }
 </script>
 <script>
-let ocrFile=null,ocrAngle=0,ocrBusy=false,ocrWorker=null,ocrLoading=null,ocrGeneration=0;
-function ocrStatus(s){$('ocrStatus').textContent=s}
-function ocrSelected(input){
-  const f=input.files[0]; if(!f)return;
-  ocrGeneration++;ocrFile=f.type==='application/pdf'||/\.pdf$/i.test(f.name)?null:f;ocrAngle=0;
-  $('ocrResults').hidden=true;$('ocrRun').disabled=$('ocrRotate').disabled=!ocrFile||ocrBusy;
-  if(!ocrFile){ocrStatus('PDFは参照用です。図面をスクリーンショットして写真として選択してください。');return}
-  if(ocrBusy){ocrStatus('読み取り中です。終了後に新しい写真を読み取ります。');return}
-  recognizePlan();
-}
-function rotatePlan(){if(!ocrFile||ocrBusy)return;ocrAngle=(ocrAngle+90)%360;const img=$('photo').querySelector('img');if(img){img.style.transform='none';img.style.display='none'}recognizePlan()}
-function loadOCR(){
-  if(window.Tesseract)return Promise.resolve();
-  if(!ocrLoading)ocrLoading=new Promise((resolve,reject)=>{
-    const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=resolve;s.onerror=()=>{ocrLoading=null;s.remove();reject(new Error('認識プログラムを取得できません'))};document.head.append(s)
-  });return ocrLoading;
-}
-async function getOCRWorker(){
-  await loadOCR();if(ocrWorker)return ocrWorker;
-  ocrWorker=await Tesseract.createWorker('eng',1,{logger:m=>{if(ocrBusy&&typeof m.progress==='number')ocrStatus('読み取り中… '+Math.round(m.progress*100)+'%')}});
-  await ocrWorker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});return ocrWorker;
-}
-async function planCanvas(file,angle){
-  const url=URL.createObjectURL(file);try{
-    const img=new Image();img.src=url;await img.decode();
-    const scale=Math.min(1,2800/Math.max(img.naturalWidth,img.naturalHeight));const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
-    const c=document.createElement('canvas');c.width=angle%180?h:w;c.height=angle%180?w:h;
-    const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.translate(c.width/2,c.height/2);ctx.rotate(angle*Math.PI/180);ctx.drawImage(img,-w/2,-h/2,w,h);return c;
-  }finally{URL.revokeObjectURL(url)}
-}
-function normalizeOCR(s){return s.normalize('NFKC').replace(/[，、]/g,',')}
-function dimensionValues(s){
-  const result=[];const normalized=normalizeOCR(s);const re=/(?:^|[^\d.])((?:\d{1,3}(?:,\d{3})+|\d{2,6})(?:\.\d+)?)(?![\d.])/g;let m;
-  while((m=re.exec(normalized))){const v=Number(m[1].replace(/,/g,''));if(v>=10&&v<=100000&&Number.isFinite(v)&&!result.includes(v))result.push(v)}return result;
-}
-async function recognizePlan(){
-  if(!ocrFile||ocrBusy)return;const generation=ocrGeneration,file=ocrFile,angle=ocrAngle;ocrBusy=true;$('ocrRun').disabled=$('ocrRotate').disabled=true;$('ocrResults').hidden=true;ocrStatus('写真を準備しています…');
-  try{
-    const c=await planCanvas(file,angle);if(generation!==ocrGeneration)return;
-    const photo=$('photo');photo.replaceChildren(c);c.style.maxWidth='100%';c.style.height='auto';
-    ocrStatus('認識プログラムを準備中… 初回は時間がかかります。');const worker=await getOCRWorker();if(generation!==ocrGeneration)return;
-    const {data}=await worker.recognize(c);if(generation!==ocrGeneration)return;
-    const text=data.text||'',values=dimensionValues(text),sel=$('ocrCandidate');sel.replaceChildren();
-    for(const v of values){const opt=document.createElement('option');opt.value=v;opt.textContent=v.toLocaleString('ja-JP')+' mm';sel.append(opt)}
-    $('ocrText').textContent=text||'文字を認識できませんでした';$('ocrResults').hidden=false;
-    ocrStatus(values.length?'寸法候補 '+values.length+' 件。原図と照合して入力先を選択してください。':'寸法を検出できませんでした。数字が大きく写るよう撮り直すか、90°回転してください。');
-  }catch(e){if(generation===ocrGeneration){ocrStatus('読み取りできませんでした。通信・写真形式を確認し、撮り直すか再読み取りしてください。');if(ocrWorker){try{await ocrWorker.terminate()}catch{}ocrWorker=null}}}
-  finally{ocrBusy=false;$('ocrRun').disabled=$('ocrRotate').disabled=!ocrFile;if(generation!==ocrGeneration&&ocrFile)recognizePlan()}
-}
-function applyOCR(){const v=$('ocrCandidate').value;if(!v){ocrStatus('先に寸法を認識してください。');return}const target=$('ocrTarget').value;$(target).value=v;ocrStatus(v+' mm を「'+$('ocrTarget').selectedOptions[0].textContent+'」に反映しました。原図と照合してください。')}
-function appendOCROpening(){const values=['ox','oy','ow','oh'].map(id=>$(id).value.trim());if(values.some(v=>v==='')||values.some(v=>!Number.isFinite(Number(v)))||+values[0]<0||+values[1]<0||+values[2]<=0||+values[3]<=0){alert('開口の位置・幅・高さを確認してください');return}const old=$('op').value.trim();$('op').value=(old?old+';':'')+values.join(',');$('ow').value=$('oh').value='';ocrStatus('開口寸法を施工面の入力欄に追加しました。')}
+let planSource=null,planFile=null,planAngle=0,planMode='x',planPoints=[],planScale={x:null,y:null},planCalLines={x:null,y:null},planCrop=null,planWorker=null,planLoad=null,planBusy=false,planVersion=0;
+const planCanvasEl=$('planCanvas');
+function msg(s){$('planStatus').textContent=s}
+function calibrationText(){const f=a=>a? a.toFixed(3)+' mm/px':'未設定';$('calStatus').textContent='横：'+f(planScale.x)+' ／ 縦：'+f(planScale.y)}
+function setZoom(){let z=+$('planZoom').value;planCanvasEl.style.width=(z*100)+'%';$('zoomLabel').textContent=z+'×'}
+function setMode(m){planMode=m;planPoints=[];planCrop=null;$('measureBox').hidden=true;$('cropBox').hidden=true;$('cropResults').hidden=true;document.querySelectorAll('[data-mode]').forEach(b=>{b.style.background=b.dataset.mode===m?'#17415b':'#126b69';b.setAttribute('aria-pressed',String(b.dataset.mode===m))});
+const prompts={x:'横方向の既知寸法を入力し、寸法線の左端と右端をタップ。',y:'縦方向の既知寸法を入力し、寸法線の上端と下端をタップ。',wall:'測りたい壁の両端をタップ。横・縦の基準を設定してから測定します。',crop:'読みたい数字だけを囲むように、左上と右下をタップ。'};msg(prompts[m]);renderPlan()}
+function clearCalibration(){planScale={x:null,y:null};planCalLines={x:null,y:null};calibrationText();setMode('x')}
+function undoPoint(){if(planPoints.length>0)planPoints.pop();planCrop=null;$('measureBox').hidden=true;$('cropBox').hidden=true;msg('選択を取り消しました。続けて点を指定してください。');renderPlan()}
+async function planSelected(el){const f=el.files[0];if(!f)return;if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){$('planFileStatus').textContent='PDFは画像またはスクリーンショットに変換してください。';return}planFile=f;planAngle=0;await decodePlan()}
+async function decodePlan(){const version=++planVersion;if(!planFile)return;$('planFileStatus').textContent='図面を読み込み中…';const url=URL.createObjectURL(planFile);try{const img=new Image();img.src=url;await img.decode();if(version!==planVersion)return;const scale=Math.min(1,3200/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));const c=document.createElement('canvas');c.width=planAngle%180?h:w;c.height=planAngle%180?w:h;let g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.translate(c.width/2,c.height/2);g.rotate(planAngle*Math.PI/180);g.drawImage(img,-w/2,-h/2,w,h);planSource=c;planCanvasEl.width=c.width;planCanvasEl.height=c.height;$('planWork').hidden=false;$('planZoom').value=1;setZoom();clearCalibration();$('planFileStatus').textContent='図面読み込み完了。基準寸法を設定してください。'}catch(e){if(version===planVersion)$('planFileStatus').textContent='図面を読み込めません。JPG・PNGなどで再度選択してください。'}finally{URL.revokeObjectURL(url)}}
+function rotateDrawing(){if(!planFile)return;planAngle=(planAngle+90)%360;decodePlan()}
+function renderPlan(){if(!planSource)return;const g=planCanvasEl.getContext('2d');g.clearRect(0,0,planCanvasEl.width,planCanvasEl.height);g.drawImage(planSource,0,0);const r=Math.max(5,planCanvasEl.width/230),stroke=Math.max(2,r/3);function mark(p,color){g.fillStyle=color;g.strokeStyle='white';g.lineWidth=stroke;g.beginPath();g.arc(p.x,p.y,r,0,Math.PI*2);g.fill();g.stroke();g.beginPath();g.strokeStyle=color;g.moveTo(p.x-r*1.7,p.y);g.lineTo(p.x+r*1.7,p.y);g.moveTo(p.x,p.y-r*1.7);g.lineTo(p.x,p.y+r*1.7);g.stroke()}
+function line(points,color,label){if(!points||!points.length)return;points.forEach(p=>mark(p,color));if(points.length===2){let [a,b]=points;g.strokeStyle=color;g.lineWidth=stroke*1.5;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();if(label){const font=Math.max(22,planCanvasEl.width/80);g.font='bold '+font+'px sans-serif';const width=g.measureText(label).width;const x=Math.max(0,Math.min(planCanvasEl.width-width-12,(a.x+b.x)/2-width/2)),y=Math.max(font+8,(a.y+b.y)/2-r*2);g.fillStyle='white';g.fillRect(x-4,y-font,width+8,font+6);g.fillStyle=color;g.fillText(label,x,y)}}}
+for(let key of ['x','y'])if(planCalLines[key])line(planCalLines[key].points,key==='x'?'#006bba':'#7b3cb3',planCalLines[key].mm+' mm 基準');
+if(planMode==='crop'&&planPoints.length===2){let [a,b]=planPoints;g.strokeStyle='#c44d00';g.lineWidth=stroke*1.5;g.strokeRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(a.x-b.x),Math.abs(a.y-b.y));planPoints.forEach(p=>mark(p,'#c44d00'))}else if(planMode==='wall'&&planPoints.length===2){const m=wallLength(planPoints);line(planPoints,'#c44d00',m? Math.round(m)+' mm (推定)':'')}else line(planPoints,'#c44d00','')}
+function wallLength(points){if(!(planScale.x>0&&planScale.y>0)||points.length!==2)return null;const [a,b]=points;return Math.hypot((b.x-a.x)*planScale.x,(b.y-a.y)*planScale.y)}
+planCanvasEl.addEventListener('click',e=>{if(!planSource||planBusy)return;const rect=planCanvasEl.getBoundingClientRect();const p={x:Math.max(0,Math.min(planCanvasEl.width,(e.clientX-rect.left)*planCanvasEl.width/rect.width)),y:Math.max(0,Math.min(planCanvasEl.height,(e.clientY-rect.top)*planCanvasEl.height/rect.height))};if(planPoints.length===2){planPoints=[];planCrop=null;$('measureBox').hidden=true;$('cropBox').hidden=true;$('cropResults').hidden=true}planPoints.push(p);if(planPoints.length===1){msg('1点目を指定しました。もう一方の端をタップ。');renderPlan();return}const [a,b]=planPoints,dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y);if(planMode==='x'||planMode==='y'){const mm=+$('scaleMm').value,dist=planMode==='x'?dx:dy,perp=planMode==='x'?dy:dx;if(!Number.isFinite(mm)||mm<=0||dist<5||perp>dist*0.18){msg('基準寸法の値と方向を確認してください。正しい寸法線の両端を選び直してください。');renderPlan();return}planScale[planMode]=mm/dist;planCalLines[planMode]={points:planPoints.slice(),mm};calibrationText();msg('基準設定完了。'+(planScale.x&&planScale.y?'「壁長を測る」を選択してください。':'もう一方の基準を設定してください。'))}else if(planMode==='wall'){const m=wallLength(planPoints);if(m===null)msg('横・縦の基準を両方設定してください。');else if(m<1)msg('壁の離れた両端を選択してください。');else{$('measureValue').value=Math.round(m);$('measureBox').hidden=false;msg('壁長の推定値 '+Math.round(m)+' mm。実寸を確認して幅に反映してください。')}}else{if(dx<5||dy<5){msg('数字を囲む範囲をもう少し大きく選択してください。')}else{planCrop={x:Math.floor(Math.min(a.x,b.x)),y:Math.floor(Math.min(a.y,b.y)),w:Math.ceil(dx),h:Math.ceil(dy)};$('cropBox').hidden=false;$('cropResults').hidden=true;msg('範囲を指定しました。「選択範囲の数字を読む」を押してください。')}}renderPlan()});
+function applyMeasure(){const n=+$('measureValue').value;if(!Number.isFinite(n)||n<=0){alert('壁長を確認してください');return}$('w').value=n;msg(n+' mm を施工面幅に反映しました。天井高さ・開口を確認して施工面を追加してください。')}
+function loadPlanOCR(){if(window.Tesseract)return Promise.resolve();if(!planLoad)planLoad=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>{planLoad=null;s.remove();no(Error('OCR取得失敗'))};document.head.append(s)});return planLoad}
+function parsePlanNumbers(text){const vals=[],s=text.normalize('NFKC').replace(/[，、]/g,',');const re=/(?:^|[^\d.])((?:\d{1,3}(?:,\d{3})+|\d{1,6})(?:\.\d+)?)(?![\d.])/g;let m;while((m=re.exec(s))){let n=Number(m[1].replace(/,/g,''));if(n>=0&&n<=100000&&!vals.includes(n))vals.push(n)}return vals}
+async function readCropOCR(){if(!planCrop||planBusy)return;const version=planVersion,region={...planCrop};planBusy=true;$('readCrop').disabled=true;msg('選択範囲を読み取り中…');try{await loadPlanOCR();if(!planWorker)planWorker=await Tesseract.createWorker('eng',1,{logger:m=>{if(planBusy&&m.status==='recognizing text')msg('数字を読み取り中 '+Math.round(m.progress*100)+'%')}});await planWorker.setParameters({tessedit_pageseg_mode:'6'});const c=document.createElement('canvas'),factor=Math.min(5,Math.max(1,180/region.h)),pad=16;c.width=Math.max(1,Math.round(region.w*factor))+pad*2;c.height=Math.max(1,Math.round(region.h*factor))+pad*2;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.drawImage(planSource,region.x,region.y,region.w,region.h,pad,pad,c.width-pad*2,c.height-pad*2);const {data}=await planWorker.recognize(c);if(version!==planVersion||planMode!=='crop')return;const values=parsePlanNumbers(data.text||'');$('cropValues').replaceChildren();values.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v.toLocaleString('ja-JP')+' mm';$('cropValues').append(o)});$('cropText').textContent=data.text||'';$('cropResults').hidden=false;msg(values.length?'候補 '+values.length+' 件。原図と照合して選択してください。':'数字を検出できませんでした。範囲を狭めるか回転して読み直してください。')}catch(e){msg('OCRに失敗しました。通信状態を確認して再試行してください。');if(planWorker){try{await planWorker.terminate()}catch{}planWorker=null}}finally{planBusy=false;$('readCrop').disabled=false}}
+function applyCrop(){const v=$('cropValues').value;if(v===''){msg('数字を確認してください。');return}$( $('cropTarget').value ).value=v;msg(v+' mm を選択欄に反映しました。原図と照合してください。')}
+function addPlanOpening(){const vals=['ox','oy','ow','oh'].map(k=>$(k).value.trim());if(vals.some(v=>v===''||!Number.isFinite(+v))||+vals[0]<0||+vals[1]<0||+vals[2]<=0||+vals[3]<=0){alert('開口寸法を確認してください');return}$('op').value=($('op').value.trim()?$('op').value.trim()+';':'')+vals.join(',');$('ow').value=$('oh').value='';msg('開口を施工面入力欄に追加しました。')}
 </script>
 </html>
