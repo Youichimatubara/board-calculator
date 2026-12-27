@@ -20,7 +20,7 @@ small{color:#536573}
 <div id="planWork" hidden>
 <p style="font-size:14px">① 基準寸法を入力 → 横・縦の寸法線の両端を長押しして離す → ② 壁・天井の自動集計</p>
 <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center"><label>基準寸法 mm <input id="scaleMm" inputmode="decimal" type="number" min="1" placeholder="例 12740" style="width:110px"></label><button type="button" data-mode="x" onclick="setMode('x')">横の基準</button><button type="button" data-mode="y" onclick="setMode('y')">縦の基準</button><button type="button" data-mode="wall" onclick="setMode('wall')">壁長を測る</button><button type="button" data-mode="crop" onclick="setMode('crop')">範囲指定OCR</button></div>
-<section id="dimensionPanel" style="border:2px solid #a3d5cf;padding:10px;margin:8px 0"><h3 style="margin:0 0 6px">寸法線から自動認識</h3><small>寸法線の長さと印字された数字を照合します。基準点を押さずに横・縦の寸法を設定できます。</small><div><button id="dimScan" type="button" onclick="scanDimensions()">図面の寸法を自動認識</button></div><p id="dimStatus" role="status" aria-live="polite" style="font-size:14px;margin:5px 0">図面を読み込んでから実行してください。</p><div id="dimReview" hidden><small>紫の番号と拡大画像を確認し、正しい寸法だけチェックしてください。数値は編集できます。各方向1件以上必要です。</small><div id="dimRows" style="max-height:65vh;overflow:auto"></div><p id="dimCheck" style="font-weight:bold;font-size:14px"></p><button type="button" id="dimApply" onclick="applyDimensions()">確認した寸法から自動計算</button><small> 既存の自動候補を再計算します。原図・内法・開口を確認してから使用してください。</small></div></section>
+<section id="dimensionPanel" style="border:2px solid #a3d5cf;padding:10px;margin:8px 0"><h3 style="margin:0 0 6px">寸法線から自動認識</h3><small>寸法線の長さと印字された数字を照合します。小さい文字は数字部分を切り出して拡大・再認識します。基準点を押さずに横・縦の寸法を設定できます。</small><div><button id="dimScan" type="button" onclick="scanDimensions()">図面の寸法を自動認識</button></div><p id="dimStatus" role="status" aria-live="polite" style="font-size:14px;margin:5px 0">図面を読み込んでから実行してください。</p><div id="dimReview" hidden><small>紫の番号と拡大画像を確認し、正しい寸法だけチェックしてください。「要確認」は異なる認識結果がある候補です。数値は編集できます。各方向1件以上必要です。</small><div id="dimRows" style="max-height:65vh;overflow:auto"></div><p id="dimCheck" style="font-weight:bold;font-size:14px"></p><button type="button" id="dimApply" onclick="applyDimensions()">確認した寸法から自動計算</button><small> 既存の自動候補を再計算します。原図・内法・開口を確認してから使用してください。</small></div></section>
 <p id="calStatus" style="font-size:14px;color:#126b69;font-weight:bold">横：未設定／縦：未設定</p>
 <div style="display:flex;align-items:center;flex-wrap:wrap"><label>拡大 <input id="planZoom" type="range" min="1" max="6" step="0.05" value="1" oninput="setZoom()"></label><span id="zoomLabel">1×</span><button type="button" onclick="rotateDrawing()">90°回転</button><button type="button" onclick="clearCalibration()">基準をリセット</button></div>
 <div style="background:#edf6f5;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px;color:#164c4a"><strong>操作：</strong> 1本指でスライド＝標準スクロール、0.3秒長押し＝4倍ルーペ、指を離す＝点確定、2本指＝拡大・縮小。<br><button id="precisionButton" type="button" aria-pressed="false" onclick="armPrecision()" style="font-size:14px">精密指定（補助）</button><small> 長押し調整が難しい場合に次の1点だけ固定します。</small></div><div id="planLoupe" hidden aria-hidden="true" style="position:fixed;pointer-events:none;z-index:10000;width:156px;height:156px;border:3px solid #17415b;border-radius:50%;overflow:hidden;background:white;box-shadow:0 5px 20px #0005"><canvas id="loupeCanvas" width="312" height="312" style="width:156px;height:156px;max-width:none;display:block"></canvas><span style="position:absolute;top:8px;left:50%;transform:translateX(-50%);background:#17415b;color:white;border-radius:6px;padding:2px 7px;font:12px system-ui">4×</span></div>
@@ -300,10 +300,156 @@ for(let i=0;i<ends.length-1;i++){let x1=ends[i],x2=ends[i+1],len=x2-x1;if(len<20
 result.sort((a,b)=>b.score-a.score);let unique=[];for(let r of result){if(!unique.some(q=>Math.abs(q.points[0].x-r.points[0].x)<6*u&&Math.abs(q.points[0].y-r.points[0].y)<5*u&&Math.abs(q.points[1].x-r.points[1].x)<6*u&&Math.abs(q.points[1].y-r.points[1].y)<5*u))unique.push(r)}return unique.slice(0,110)}
 function dimThumb(r,c){let q=r.crop,t=document.createElement('canvas');let factor=Math.min(3,200/q.w);t.width=Math.max(1,Math.round(q.w*factor));t.height=Math.max(1,Math.round(q.h*factor));let g=t.getContext('2d');g.fillStyle='white';g.fillRect(0,0,t.width,t.height);g.drawImage(c,q.x,q.y,q.w,q.h,0,0,t.width,t.height);return t}
 function dimAtlas(rows,c){let a=document.createElement('canvas'),tiles=[],W=1000,x=8,y=8,rowH=0;for(let r of rows){let q=r.crop,f=Math.min(4,Math.max(1,85/q.h),380/q.w),w=Math.ceil(q.w*f)+20,h=Math.ceil(q.h*f)+20;if(x+w>W){x=8;y+=rowH+12;rowH=0}tiles.push({r,x,y,w,h});x+=w+16;rowH=Math.max(rowH,h)}a.width=W;a.height=Math.max(1,y+rowH+8);let g=a.getContext('2d');g.fillStyle='white';g.fillRect(0,0,a.width,a.height);for(let t of tiles){let q=t.r.crop;g.drawImage(c,q.x,q.y,q.w,q.h,t.x+10,t.y+10,t.w-20,t.h-20)}return {a,tiles}}
+// Focus on printed digits, not the full length of the dimension line.
+// This preserves small glyphs instead of shrinking them to fit a long tile.
+function dimTextBox(r,c){
+  const q=r.crop,x=Math.max(0,Math.floor(q.x)),y=Math.max(0,Math.floor(q.y));
+  const w=Math.min(c.width-x,Math.max(1,Math.ceil(q.x+q.w)-x)),h=Math.min(c.height-y,Math.max(1,Math.ceil(q.y+q.h)-y));
+  if(w<4||h<4)return null;
+  const p=c.getContext('2d').getImageData(x,y,w,h).data,mask=new Uint8Array(w*h),cols=new Uint16Array(w);
+  for(let yy=0;yy<h;yy++){
+    let n=0;
+    for(let xx=0;xx<w;xx++){
+      let i=(yy*w+xx)*4,v=Math.max(p[i],p[i+1],p[i+2]);
+      if(v<205){mask[yy*w+xx]=1;n++}
+    }
+    // Ignore long horizontal rules, not individual character strokes.
+    if(w>30&&n>w*.55){mask.fill(0,yy*w,(yy+1)*w);continue}
+    for(let xx=0;xx<w;xx++)cols[xx]+=mask[yy*w+xx];
+  }
+  let groups=[],a=-1,z=-1,gap=Math.max(3,Math.min(14,Math.round(h*.20)));
+  for(let xx=0;xx<w;xx++)if(cols[xx]){
+    if(a<0||xx-z>gap){if(a>=0)groups.push([a,z]);a=xx}z=xx;
+  }
+  if(a>=0)groups.push([a,z]);
+  let best=null;
+  for(let [l,rr] of groups){
+    let top=h,bottom=-1,n=0;
+    for(let yy=0;yy<h;yy++)for(let xx=l;xx<=rr;xx++)if(mask[yy*w+xx]){top=Math.min(top,yy);bottom=Math.max(bottom,yy);n++}
+    let gw=rr-l+1,gh=bottom-top+1,aspect=gw/gh;
+    const rotate=r.axis==='y'&&aspect<.8;
+    const ratio=rotate?1/aspect:aspect;
+    if(gw<3||gh<4||n<8||ratio<.8||ratio>13||(rotate&&gw<5))continue;
+    if(n/(gw*gh)>.86)continue;
+    const center=Math.abs((l+rr)/2-(w-1)/2)/Math.max(1,w/2);
+    const score=4*(1-center)+Math.min(2.5,Math.log1p(n)/2)-Math.abs(Math.log(ratio/2.5));
+    if(!best||score>best.score)best={l,rr,top,bottom,rotate,score};
+  }
+  if(!best)return null;
+  const margin=Math.max(1,Math.min(3,Math.round(Math.min(best.rr-best.l+1,best.bottom-best.top+1)*.1)));
+  const x0=Math.max(0,best.l-margin),x1=Math.min(w,best.rr+1+margin),y0=Math.max(0,best.top-margin),y1=Math.min(h,best.bottom+1+margin);
+  return {x:x+x0,y:y+y0,w:x1-x0,h:y1-y0,rotate:best.rotate};
+}
+function dimFocusImage(r,c,binary=false){
+  const q=r.focus;if(!q)return null;
+  const logicalW=q.rotate?q.h:q.w,logicalH=q.rotate?q.w:q.h;
+  const f=Math.min(14,76/logicalH,390/logicalW);
+  const w=Math.max(1,Math.round(logicalW*f)),h=Math.max(1,Math.round(logicalH*f)),pad=20;
+  let t=document.createElement('canvas');t.width=w+2*pad;t.height=h+2*pad;
+  let g=t.getContext('2d');g.fillStyle='white';g.fillRect(0,0,t.width,t.height);
+  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  if(q.rotate){g.translate(pad,pad+h);g.rotate(-Math.PI/2);g.drawImage(c,q.x,q.y,q.w,q.h,0,0,h,w);g.setTransform(1,0,0,1,0,0)}
+  else g.drawImage(c,q.x,q.y,q.w,q.h,pad,pad,w,h);
+  if(binary){
+    // Alternative high-contrast version for the single-line retry.
+    const im=g.getImageData(0,0,t.width,t.height),d=im.data,counts=new Uint32Array(256);
+    for(let i=0;i<d.length;i+=4)counts[Math.max(d[i],d[i+1],d[i+2])]++;
+    let total=d.length/4,sum=0;for(let i=0;i<256;i++)sum+=i*counts[i];
+    let n=0,s=0,best=-1,cut=165;
+    for(let i=0;i<255;i++){n+=counts[i];s+=i*counts[i];if(!n||n===total)continue;let a=s/n,b=(sum-s)/(total-n),v=n*(total-n)*(a-b)*(a-b);if(v>best){best=v;cut=i}}
+    cut=Math.max(105,Math.min(215,cut+10));
+    for(let i=0;i<d.length;i+=4){let v=Math.max(d[i],d[i+1],d[i+2])<=cut?0:255;d[i]=d[i+1]=d[i+2]=v}
+    g.putImageData(im,0,0);
+  }
+  return t;
+}
+function dimFocusAtlas(rows,c){
+  const a=document.createElement('canvas'),tiles=[];let x=8,y=8,rh=0,W=1000;
+  for(let r of rows){let img=dimFocusImage(r,c);if(!img)continue;let w=img.width,h=img.height;
+    if(x+w>W){x=8;y+=rh+15;rh=0}tiles.push({r,img,x,y,w,h});x+=w+20;rh=Math.max(rh,h);
+  }
+  a.width=W;a.height=Math.max(1,y+rh+8);let g=a.getContext('2d');g.fillStyle='white';g.fillRect(0,0,a.width,a.height);
+  for(let t of tiles)g.drawImage(t.img,t.x,t.y);
+  return {a,tiles};
+}
+function dimOCRHits(data,tiles){
+  const hits=new Map();
+  for(let word of data.words||[]){
+    const b=word.bbox;if(!b)continue;
+    const xx=(b.x0+b.x1)/2,yy=(b.y0+b.y1)/2,t=tiles.find(t=>xx>=t.x&&xx<=t.x+t.w&&yy>=t.y&&yy<=t.y+t.h);
+    const n=dimNumber(word.text);if(!t||!n)continue;
+    const confidence=Number(word.confidence)||0,old=hits.get(t.r);
+    if(!old||confidence>old.confidence)hits.set(t.r,{mm:n,confidence});
+  }
+  return hits;
+}
+function dimRecord(r,hit,method,c){
+  if(!hit||!hit.mm)return;
+  if(r.mm&&r.mm!==hit.mm){r.ocrConflict=true;r.altMm=hit.mm;if(hit.confidence<=r.confidence)return;r.altMm=r.mm}
+  else if(r.mm&&r.confidence>=hit.confidence)return;
+  r.mm=hit.mm;r.confidence=hit.confidence;r.ocrMethod=method;
+  if(method!=='normal'){const thumb=dimFocusImage(r,c);if(thumb)r.thumb=thumb}
+}
+
 function dimNumber(s){let t=String(s).trim().normalize('NFKC').replace(/\s/g,'');if(!/^(?:\d{1,3}(?:,\d{3})+|\d{3,6})$/.test(t))return null;let n=Number(t.replace(/,/g,''));return n>=100&&n<=100000?n:null}
-function dimSuggestions(){for(let axis of ['x','y']){let rs=dimCandidates.filter(r=>r.axis===axis&&r.mm&&r.len>0);for(let r of rs){let k=r.mm/r.len;r.agree=rs.filter(t=>t!==r&&Math.abs(t.mm/t.len/k-1)<.045).length}rs.sort((a,b)=>b.agree-a.agree||b.confidence-a.confidence||b.len-a.len);let winner=rs[0];if(winner&&winner.agree>=1)for(let r of rs)if(Math.abs(r.mm/r.len/(winner.mm/winner.len)-1)<.045&&r.confidence>=50)r.selected=true}}
-async function scanDimensions(){if(!planSource||planBusy)return;let v=planVersion;planBusy=true;$('dimScan').disabled=true;$('dimStatus').textContent='寸法線を検出しています…';dimCandidates=[];dimScanVersion=v;try{await new Promise(r=>setTimeout(r,25));let cs={x:dimAxisCanvas(false),y:dimAxisCanvas(true)};for(let axis of ['x','y'])dimCandidates.push(...dimLines(cs[axis],axis));dimCandidates.forEach((r,i)=>{r.id=i+1;r.thumb=dimThumb(r,cs[r.axis])});if(v!==planVersion)return;dimRender();if(!dimCandidates.length){$('dimStatus').textContent='寸法線が見つかりません。従来の基準点設定や範囲指定OCRを使用してください。';return}$('dimStatus').textContent='寸法線 '+dimCandidates.length+' 件。数字認識を準備中…';await loadPlanOCR();if(!planWorker)planWorker=await Tesseract.createWorker('eng',1);await planWorker.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:'0123456789,'});for(let axis of ['x','y']){let rs=dimCandidates.filter(r=>r.axis===axis);if(!rs.length)continue;$('dimStatus').textContent=(axis==='x'?'横':'縦')+'寸法を読み取り中…';for(let offset=0;offset<rs.length;offset+=36){let {a,tiles}=dimAtlas(rs.slice(offset,offset+36),cs[axis]);let {data}=await planWorker.recognize(a);if(v!==planVersion)return;for(let word of data.words||[]){let b=word.bbox,xx=(b.x0+b.x1)/2,yy=(b.y0+b.y1)/2,t=tiles.find(t=>xx>=t.x&&xx<=t.x+t.w&&yy>=t.y&&yy<=t.y+t.h);let n=dimNumber(word.text);if(t&&n&&word.confidence>=t.r.confidence){t.r.mm=n;t.r.confidence=word.confidence}}}}dimSuggestions();if(v!==planVersion)return;dimRender();let count=dimCandidates.filter(r=>r.mm).length;$('dimStatus').textContent='寸法線 '+dimCandidates.length+' 件、数字 '+count+' 件。印字と一致する候補だけ確認してください。未読は手入力できます。'}catch(e){if(v===planVersion){$('dimStatus').textContent='数字の自動認識に失敗しました。検出した寸法線の拡大画像を見て数値を入力できます。';dimRender()}if(planWorker){try{await planWorker.terminate()}catch{}planWorker=null}}finally{if(planWorker){try{await planWorker.setParameters({tessedit_char_whitelist:''})}catch{}}planBusy=false;$('dimScan').disabled=false}}
-function dimRender(){let list=$('dimRows');list.replaceChildren();$('dimReview').hidden=!dimCandidates.length;for(let axis of ['x','y']){let h=document.createElement('h4');h.textContent=axis==='x'?'横寸法':'縦寸法';h.style.margin='8px 0';list.append(h);let rs=dimCandidates.filter(r=>r.axis===axis).sort((a,b)=>Number(!!b.mm)-Number(!!a.mm)||(b.agree||0)-(a.agree||0)||b.score-a.score);for(let r of rs.filter((r,i)=>i<60||r.mm||r.selected)){let row=document.createElement('div');row.style.cssText='padding:6px;border-bottom:1px solid #ddd;display:flex;align-items:center;flex-wrap:wrap;gap:4px';let lab=document.createElement('label'),ck=document.createElement('input');ck.type='checkbox';ck.checked=r.selected;ck.onchange=()=>{r.selected=ck.checked;dimUpdate();renderPlan()};lab.append(ck,document.createTextNode('D'+r.id));let n=document.createElement('input');n.type='number';n.min='100';n.max='100000';n.inputMode='numeric';n.placeholder='未読';n.value=r.mm||'';n.style.width='92px';n.setAttribute('aria-label','D'+r.id+' 寸法 mm');n.oninput=()=>{r.mm=+n.value||null;dimUpdate();renderPlan()};let t=r.thumb;t.style.cssText='max-width:120px;max-height:52px;object-fit:contain;border:1px solid #ddd';let detail=document.createElement('small');detail.textContent=r.confidence?'認識 '+Math.round(r.confidence)+'%':'';let jump=document.createElement('button');jump.type='button';jump.textContent='位置';jump.style.padding='6px';jump.onclick=()=>{let p=r.points[0],q=r.points[1];$('planZoom').value=3;setZoom();let view=$('planViewport'),rect=planCanvasEl.getBoundingClientRect();view.scrollLeft=(p.x+q.x)/2*rect.width/planCanvasEl.width-view.clientWidth/2;view.scrollTop=(p.y+q.y)/2*rect.height/planCanvasEl.height-view.clientHeight/2;view.scrollIntoView({block:'center',behavior:'smooth'});r.highlight=true;renderPlan();setTimeout(()=>{r.highlight=false;renderPlan()},2500)};row.append(lab,t,n,document.createTextNode('mm'),detail,jump);list.append(row)}}dimUpdate();renderPlan()}
+function dimSuggestions(){for(let axis of ['x','y']){let rs=dimCandidates.filter(r=>r.axis===axis&&r.mm&&r.len>0&&!r.ocrConflict);for(let r of rs){let k=r.mm/r.len;r.agree=rs.filter(t=>t!==r&&Math.abs(t.mm/t.len/k-1)<.045).length}rs.sort((a,b)=>b.agree-a.agree||b.confidence-a.confidence||b.len-a.len);let winner=rs[0];if(winner&&winner.agree>=1)for(let r of rs)if(Math.abs(r.mm/r.len/(winner.mm/winner.len)-1)<.045&&r.confidence>=60)r.selected=true}}
+async function scanDimensions(){
+ if(!planSource||planBusy)return;
+ let v=planVersion;planBusy=true;$('dimScan').disabled=true;$('dimStatus').textContent='寸法線を検出しています…';dimCandidates=[];dimScanVersion=v;
+ try{
+  await new Promise(r=>setTimeout(r,25));
+  let cs={x:dimAxisCanvas(false),y:dimAxisCanvas(true)};
+  for(let axis of ['x','y'])dimCandidates.push(...dimLines(cs[axis],axis));
+  dimCandidates.forEach((r,i)=>{r.id=i+1;r.focus=dimTextBox(r,cs[r.axis]);r.thumb=dimThumb(r,cs[r.axis])});
+  if(v!==planVersion)return;dimRender();
+  if(!dimCandidates.length){$('dimStatus').textContent='寸法線が見つかりません。従来の基準点設定や範囲指定OCRを使用してください。';return}
+  $('dimStatus').textContent='寸法線 '+dimCandidates.length+' 件。数字認識を準備中…';
+  await loadPlanOCR();if(!planWorker)planWorker=await Tesseract.createWorker('eng',1);
+  await planWorker.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:'0123456789,'});
+  for(let axis of ['x','y']){
+   let rs=dimCandidates.filter(r=>r.axis===axis);if(!rs.length)continue;
+   let label=axis==='x'?'横':'縦';
+   $('dimStatus').textContent=label+'寸法を読み取り中…';
+   for(let offset=0;offset<rs.length;offset+=36){
+    let {a,tiles}=dimAtlas(rs.slice(offset,offset+36),cs[axis]),{data}=await planWorker.recognize(a);
+    if(v!==planVersion)return;
+    for(let [r,hit] of dimOCRHits(data,tiles))dimRecord(r,hit,'normal',cs[axis]);
+   }
+   let retry=rs.filter(r=>r.focus&&(!r.mm||r.confidence<65));
+   if(retry.length){
+    $('dimStatus').textContent=label+'寸法の小さい文字を拡大して再認識中（'+retry.length+'件）…';
+    for(let offset=0;offset<retry.length;offset+=18){
+     let {a,tiles}=dimFocusAtlas(retry.slice(offset,offset+18),cs[axis]),{data}=await planWorker.recognize(a);
+     if(v!==planVersion)return;
+     for(let [r,hit] of dimOCRHits(data,tiles))dimRecord(r,hit,'focus',cs[axis]);
+    }
+   }
+   // Limit slower single-line retries for mobile responsiveness.
+   let singles=retry.filter(r=>!r.mm||r.confidence<55).slice(0,10);
+   if(singles.length){
+    await planWorker.setParameters({tessedit_pageseg_mode:'7'});
+    for(let [i,r] of singles.entries()){
+     $('dimStatus').textContent=label+'の未読文字を精密認識中 '+(i+1)+' / '+singles.length;
+     const a=dimFocusImage(r,cs[axis],true),{data}=await planWorker.recognize(a);
+     if(v!==planVersion)return;
+     const text=String(data.text||'').trim(),n=dimNumber(text),confidence=Number(data.confidence)||0;
+     if(n)dimRecord(r,{mm:n,confidence},'detail',cs[axis]);
+    }
+    await planWorker.setParameters({tessedit_pageseg_mode:'11'});
+   }
+  }
+  dimSuggestions();if(v!==planVersion)return;dimRender();
+  let count=dimCandidates.filter(r=>r.mm).length,enhanced=dimCandidates.filter(r=>r.ocrMethod&&r.ocrMethod!=='normal').length;
+  $('dimStatus').textContent='寸法線 '+dimCandidates.length+' 件、数字 '+count+' 件（拡大認識 '+enhanced+'件）。原図と一致する候補だけチェックしてください。未読は手入力できます。';
+ }catch(e){
+  if(v===planVersion){$('dimStatus').textContent='数字の自動認識に失敗しました。検出した寸法線の拡大画像を見て数値を入力できます。';dimRender()}
+  if(planWorker){try{await planWorker.terminate()}catch{}planWorker=null}
+ }finally{
+  if(planWorker){try{await planWorker.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'6'})}catch{}}
+  planBusy=false;$('dimScan').disabled=false;
+ }
+}
+function dimRender(){let list=$('dimRows');list.replaceChildren();$('dimReview').hidden=!dimCandidates.length;for(let axis of ['x','y']){let h=document.createElement('h4');h.textContent=axis==='x'?'横寸法':'縦寸法';h.style.margin='8px 0';list.append(h);let rs=dimCandidates.filter(r=>r.axis===axis).sort((a,b)=>Number(!!b.mm)-Number(!!a.mm)||(b.agree||0)-(a.agree||0)||b.score-a.score);for(let r of rs.filter((r,i)=>i<60||r.mm||r.selected)){let row=document.createElement('div');row.style.cssText='padding:6px;border-bottom:1px solid #ddd;display:flex;align-items:center;flex-wrap:wrap;gap:4px';let lab=document.createElement('label'),ck=document.createElement('input');ck.type='checkbox';ck.checked=r.selected;ck.onchange=()=>{r.selected=ck.checked;dimUpdate();renderPlan()};lab.append(ck,document.createTextNode('D'+r.id));let n=document.createElement('input');n.type='number';n.min='100';n.max='100000';n.inputMode='numeric';n.placeholder='未読';n.value=r.mm||'';n.style.width='92px';n.setAttribute('aria-label','D'+r.id+' 寸法 mm');n.oninput=()=>{r.mm=+n.value||null;dimUpdate();renderPlan()};let t=r.thumb;t.style.cssText='max-width:120px;max-height:52px;object-fit:contain;border:1px solid #ddd';let detail=document.createElement('small');detail.textContent=r.ocrConflict?'要確認：別候補 '+r.altMm+' mm':r.confidence?(r.ocrMethod&&r.ocrMethod!=='normal'?'拡大認識 ':'認識 ')+Math.round(r.confidence)+'%':'';let jump=document.createElement('button');jump.type='button';jump.textContent='位置';jump.style.padding='6px';jump.onclick=()=>{let p=r.points[0],q=r.points[1];$('planZoom').value=3;setZoom();let view=$('planViewport'),rect=planCanvasEl.getBoundingClientRect();view.scrollLeft=(p.x+q.x)/2*rect.width/planCanvasEl.width-view.clientWidth/2;view.scrollTop=(p.y+q.y)/2*rect.height/planCanvasEl.height-view.clientHeight/2;view.scrollIntoView({block:'center',behavior:'smooth'});r.highlight=true;renderPlan();setTimeout(()=>{r.highlight=false;renderPlan()},2500)};row.append(lab,t,n,document.createTextNode('mm'),detail,jump);list.append(row)}}dimUpdate();renderPlan()}
 function dimChosen(axis){let rs=dimCandidates.filter(r=>r.axis===axis&&r.selected);if(!rs.length||rs.some(r=>!Number.isFinite(r.mm)||r.mm<100||r.mm>100000||r.len<1))return null;let sorted=rs.map(r=>r.mm/r.len).sort((a,b)=>a-b),m=sorted[Math.floor(sorted.length/2)];return {rs,ratio:rs.reduce((s,r)=>s+r.mm,0)/rs.reduce((s,r)=>s+r.len,0),conflict:sorted.some(n=>Math.abs(n/m-1)>.05)}}
 function dimUpdate(){let a=dimChosen('x'),b=dimChosen('y'),status=[];for(let [k,d] of [['x',a],['y',b]]){let label=k==='x'?'横':'縦';status.push(!d?label+'：未確認':d.conflict?label+'：選択寸法に5%以上の不一致':label+'：'+d.rs.length+'件／'+d.ratio.toFixed(3)+' mm/px');if(d&&planScale[k]&&Math.abs(d.ratio/planScale[k]-1)>.05)status.push(label+'：現在の基準と5%以上相違')}if(a&&b&&Math.abs(a.ratio/b.ratio-1)>.08)status.push('横と縦の縮尺差が8%以上：数字・写真の歪みを確認');$('dimCheck').textContent=status.join(' ／ ');$('dimApply').disabled=!(a&&b&&!a.conflict&&!b.conflict)}
 function applyDimensions(){if(planBusy||dimScanVersion!==planVersion)return;let a=dimChosen('x'),b=dimChosen('y');if(!a||!b||a.conflict||b.conflict)return;let mismatch=['x','y'].some(k=>planScale[k]&&Math.abs((k==='x'?a:b).ratio/planScale[k]-1)>.05);if(mismatch&&!confirm('現在の基準寸法と5%以上の差があります。原図確認済みの寸法に更新しますか？'))return;if(autoRows.length&&!mismatch&&!confirm('現在の自動候補と編集内容を再計算しますか？'))return;dimAccepted=[...a.rs,...b.rs].map(r=>({...r,points:r.points.map(p=>({...p}))}));planScale={x:a.ratio,y:b.ratio};planCalLines={x:null,y:null};planPoints=[];lastCommittedPoint=null;calibrationText();setMode('wall');msg('確認した図面寸法で壁・天井を自動計算しました。候補を原図と照合してください。');generateAuto()}
