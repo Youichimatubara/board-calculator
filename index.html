@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>石膏ボード拾い出し</title>
+<style>
+body{font:16px system-ui;background:#eef2f5;color:#172b39;max-width:800px;margin:auto;padding:16px}
+section{background:white;border-radius:12px;padding:16px;margin:12px 0}
+input,select,button{font:inherit;padding:9px;margin:4px;max-width:90%}
+button{background:#126b69;color:white;border:0;border-radius:7px}
+canvas{max-width:100%}
+pre{white-space:pre-wrap}
+small{color:#536573}
+</style>
+<h1>石膏ボード拾い出し</h1>
+<section>
+図面写真（参照用）
+<input type=file accept="image/*,application/pdf" onchange="preview(this)">
+<div id=photo></div>
+<small>写真の自動認識は未実装。寸法を確認して入力してください。</small>
+</section>
+<section>
+板サイズ
+<select id=size>
+<option value=1820>サブロク 910×1820</option>
+<option value=2430>サンパチ 910×2430</option>
+<option value=0>両方比較</option>
+</select><br>
+天井高さ <input id=h type=number value=2400> mm<br>
+張り方向
+<select id=dir>
+<option value=v>縦</option>
+<option value=h>横</option>
+</select><br>
+張り枚数
+<select id=layers><option>1</option><option>2</option></select>
+</section>
+<section>
+<h2>施工面</h2>
+<input id=name placeholder="部屋・壁名">
+<select id=kind><option>壁</option><option>天井</option></select>
+<input id=w type=number placeholder="幅 mm">
+<input id=l type=number placeholder="高さ・奥行 mm（壁は省略可）"><br>
+開口（左端からX、下端からY、幅、高さ：mm）
+<input id=op placeholder="例 100,0,800,2000">
+<button onclick=add()>施工面追加</button>
+<div id=faces></div>
+</section>
+<button onclick=calc()>割り付け・端材計算</button>
+<button onclick=download()>CSV出力</button>
+<section id=result>施工面を追加してください。</section>
+<script>
+let F=[],rows=[];
+const $=x=>document.getElementById(x);
+function preview(e){
+let f=e.files[0];
+if(!f)return;
+let u=URL.createObjectURL(f);
+$('photo').replaceChildren();
+let a=document.createElement(f.type==='application/pdf'?'a':'img');
+if(a.tagName==='A'){
+a.href=u;
+a.textContent='PDFを開く';
+a.target='_blank'
+}else{
+a.src=u;
+a.style.maxWidth='100%'
+}
+$('photo').append(a)
+}
+function add(){
+let w=+$('w').value,l=+$('l').value||($('kind').value==='壁'?+$('h').value:0),o=$('op').value.trim()?$('op').value.split(';').map(s=>s.split(',').map(Number)):[];
+if(!(w>0&&l>0)||o.some(a=>a.length!==4||a.some(x=>!Number.isFinite(x)||x<0)||a[0]+a[2]>w||a[1]+a[3]>l)){
+alert('寸法・開口を確認');return
+}
+F.push({n:$('name').value||'施工面'+(F.length+1),k:$('kind').value,w,l,o});
+show()
+}
+function show(){
+$('faces').replaceChildren();
+F.forEach((f,i)=>{
+let d=document.createElement('div');
+d.textContent=f.n+' '+f.k+' '+f.w+'×'+f.l+' mm ';
+let b=document.createElement('button');
+b.textContent='削除';
+b.onclick=()=>{F.splice(i,1);show()};
+d.append(b);
+$('faces').append(d)
+})
+}
+function solve(L){
+let P=[],area=0,vert=$('dir').value==='v';
+for(let f of F){
+let sx=vert?910:L,sy=vert?L:910;
+for(let x=0;x<f.w;x+=sx)
+for(let y=0;y<f.l;y+=sy){
+let a=Math.min(sx,f.w-x),b=Math.min(sy,f.l-y);
+if(f.o.some(o=>x>=o[0]&&y>=o[1]&&x+a<=o[0]+o[2]&&y+b<=o[1]+o[3]))continue;
+for(let j=0;j<+$('layers').value;j++)P.push({n:f.n,x,y,a,b,j});
+area+=a*b*+$('layers').value
+}}
+P.sort((a,b)=>b.a*b.b-a.a*a.b);
+let B=[],R=[];
+for(let p of P){
+let best=null;
+for(let i=0;i<R.length;i++){
+let r=R[i];
+for(let rot of [false,true]){
+let a=rot?p.b:p.a,b=rot?p.a:p.b;
+if(a<=r.w&&b<=r.h&&(!best||r.w*r.h<best.score))best={i,a,b,score:r.w*r.h}
+}}
+if(!best){
+B.push([]);
+R.push({id:B.length-1,x:0,y:0,w:910,h:L});
+let rot=p.a>910;
+best={i:R.length-1,a:rot?p.b:p.a,b:rot?p.a:p.b}
+}
+let r=R.splice(best.i,1)[0],a=best.a,b=best.b;
+B[r.id].push({...p,cx:r.x,cy:r.y,cw:a,ch:b});
+if(r.w>a)R.push({id:r.id,x:r.x+a,y:r.y,w:r.w-a,h:b});
+if(r.h>b)R.push({id:r.id,x:r.x,y:r.y+b,w:r.w,h:r.h-b})
+}
+return {L,B,R,area}
+}
+function calc(){
+let out=$('result');
+out.replaceChildren();
+rows=[];
+if(!F.length){
+out.textContent='施工面を追加してください';return
+}
+for(let L of (+$('size').value?[+$('size').value]:[1820,2430])){
+let {B,R,area}=solve(L),h=document.createElement('h2');
+h.textContent=(L===1820?'サブロク':'サンパチ')+' '+B.length+'枚';
+out.append(h);
+let d=document.createElement('p');
+d.textContent='切出し面積 '+(area/1e6).toFixed(2)+'㎡ / 未使用端材率 '+(100*(1-area/(B.length*910*L||1))).toFixed(1)+'%';
+out.append(d);
+B.forEach((ps,i)=>{
+let c=document.createElement('canvas');
+c.width=182;
+c.height=Math.round(L/5);
+let g=c.getContext('2d');
+g.fillStyle='#ddd';
+g.fillRect(0,0,c.width,c.height);
+ps.forEach((p,j)=>{
+g.fillStyle='#b6dfd7';
+g.fillRect(p.cx/5,p.cy/5,p.cw/5,p.ch/5);
+g.strokeRect(p.cx/5,p.cy/5,p.cw/5,p.ch/5);
+g.fillStyle='#123';
+g.fillText(String(j+1),p.cx/5+3,p.cy/5+12);
+rows.push([L,i+1,p.n,p.x,p.y,p.a,p.b,p.j+1])
+});
+let t=document.createElement('p');
+t.textContent='板 '+(i+1)+'：'+ps.map((p,j)=>(j+1)+'. '+p.n+' '+p.a+'×'+p.b).join(' / ');
+out.append(t,c)
+});
+let t=document.createElement('p');
+t.textContent='残材：'+R.map(r=>'板'+(r.id+1)+' '+r.w+'×'+r.h).join('、');
+out.append(t)
+}
+let note=document.createElement('small');
+note.textContent='開口に完全に入る板のみ省略。部分開口は切欠き前の矩形で計算。下地・目地ずらし・切断代・混用最適化は未対応。発注前に確認。';
+out.append(note)
+}
+function download(){
+if(!rows.length){alert('先に計算してください');return}
+let csv='\ufeff'+[['板長','板番号','施工面','X','Y','幅','高さ','層'],...rows].map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\n');
+let a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+a.download='board.csv';
+a.click()
+}
+</script>
+</html>
