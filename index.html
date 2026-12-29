@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>石膏ボード拾い出し Ver.14</title>
+<title>石膏ボード拾い出し Ver.15</title>
 <style>
 body{font:16px system-ui;background:#eef2f5;color:#172b39;max-width:800px;margin:auto;padding:16px}
 section{background:white;border-radius:12px;padding:16px;margin:12px 0}
@@ -119,7 +119,7 @@ h2,h3{line-height:1.4}
 .dual-card-note{margin:0;padding:10px;text-align:center;font-size:13px;color:#31515f;background:#f3f7f7}
 @media(min-width:700px){.material-panels{grid-template-columns:repeat(2,minmax(0,1fr))}.material-panels:has(#ceilingMaterial[hidden]){grid-template-columns:minmax(0,1fr)}}
 </style>
-<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.14</small></h1>
+<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.15</small></h1>
 <nav class="step-nav" aria-label="拾い出しの手順">
 <button type="button" id="step1" onclick="goStep(1)" aria-current="step"><span>1</span>図面選択</button>
 <button type="button" id="step2" onclick="goStep(2)" disabled><span>2</span>寸法確認</button>
@@ -147,7 +147,17 @@ h2,h3{line-height:1.4}
 <section id="dimensionPanel" aria-label="図面の寸法自動認識">
 <h3>2. 寸法を確認</h3>
 <small>写真の数字やPDFの文字データから、横・縦の寸法を読み取ります。基準点を押す必要はありません。</small>
-<div id="v12PhotoControls" hidden style="background:#eef6f5;border-radius:8px;padding:8px;margin:8px 0"><label style="display:flex;align-items:center;gap:7px"><input type="checkbox" id="v12AutoOrient" checked> 写真の向き・傾きを自動補正</label><small>影はOCR用の画像で補正します。歪みが大きい場合は原図を確認してください。</small><button type="button" onclick="v12RestorePhoto()" style="font-size:14px">元の写真に戻す</button></div>
+<div id="v12PhotoControls" hidden style="background:#eef6f5;border-radius:8px;padding:10px;margin:8px 0">
+<label style="display:flex;align-items:center;gap:7px"><input type="checkbox" id="v12AutoOrient" checked> 写真の向き・歪みを自動補正</label>
+<label for="v15Strength" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0">補正強度 <select id="v15Strength" style="font-size:16px;flex:1;min-width:110px"><option value="standard" selected>標準（認識優先）</option><option value="strong">強力（歪み優先）</option></select></label>
+<small>影はOCR用画像で補正。強力は台形・湾曲を推定して適用します。小さな文字が読みづらくなる場合は標準に戻してください。</small>
+<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px"><button type="button" onclick="v15TryAuto()">補正を試す</button><button type="button" onclick="v15OpenPreview('manual')">手動4点補正</button><button type="button" onclick="v12RestorePhoto()">元の写真に戻す</button></div>
+<details id="v15Panel" ontoggle="if(this.open)v15PreviewDraw()" style="margin-top:8px"><summary>補正前後を比較・拡大</summary>
+<div style="display:flex;gap:5px;flex-wrap:wrap"><button type="button" onclick="v15OpenPreview('before')">元写真</button><button type="button" onclick="v15OpenPreview('after')">補正後</button><button type="button" onclick="v15OpenPreview('manual')">4点指定</button></div>
+<label style="display:flex;align-items:center;gap:8px">拡大<input id="v15Zoom" type="range" min="100" max="300" step="25" value="100" oninput="v15PreviewZoom()"></label>
+<div style="overflow:auto;max-height:56vh;background:#fff;border:1px solid #b8ceca;border-radius:6px"><canvas id="v15Preview" onclick="v15PreviewTap(event)" style="display:block;width:100%;height:auto;max-width:none;touch-action:pan-x pan-y"></canvas></div>
+<p id="v15PreviewNote" role="status" aria-live="polite" style="font-size:14px;margin:5px 0"></p>
+<div id="v15ManualActions" hidden><small>同じ長方形の角を左上→右上→右下→左下の順に指定。指定範囲外は切り取られます。全寸法を含めてください。縦横比は推定です。</small><div style="display:flex;flex-wrap:wrap;gap:4px"><button type="button" onclick="v15UndoPoint()">1点戻す</button><button type="button" onclick="v15ClearPoints()">やり直し</button><button class="primary-action" id="v15ApplyQuad" type="button" disabled onclick="v15ApplyQuad()">4点補正を適用</button></div></div></details></div>
 <button class="primary-action" id="dimScan" type="button" onclick="scanDimensions()">図面の寸法を自動認識</button>
 <button type="button" id="v12Stop" onclick="v12Abort()" hidden>認識を中止</button><p id="dimStatus" role="status" aria-live="polite" style="font-size:14px;margin:6px 0">図面を読み込んでから実行してください。</p>
 <details id="v12Unlinked" hidden><summary>数字のみ認識（寸法線未確定）</summary><small id="v12UnlinkedValues"></small></details><div id="dimReview" hidden>
@@ -555,7 +565,7 @@ function installPlan(c,pdfText=[],key='image',label=''){
 async function planSelected(el){
  const f=el.files[0];if(!f)return;
  const token=++pdfToken;++planVersion;
- closePdf();v12AutoDone=false;v12ManualRotation=false;v12PhotoGeometry='未補正';$('v12AutoOrient').checked=true;$('v12PhotoControls').hidden=isPdfFile(f);$('v12Unlinked').hidden=true;planFile=f;planAngle=0;planPdfText=[];planSource=null;$('planWork').hidden=true;
+ closePdf();v15Original=null;v15GeometryReady=false;v12AutoDone=false;v12ManualRotation=false;v12PhotoGeometry='未補正';$('v12AutoOrient').checked=true;$('v12PhotoControls').hidden=isPdfFile(f);$('v12Unlinked').hidden=true;planFile=f;planAngle=0;planPdfText=[];planSource=null;$('planWork').hidden=true;
  if(!isPdfFile(f)){$('pdfPanel').hidden=true;await decodePlan();return}
  $('pdfPanel').hidden=false;pdfPageNum=1;pdfControls(true);
  $('pdfStatus').textContent='PDFを読み込み中…';$('planFileStatus').textContent='PDF描画プログラムを準備しています。';
@@ -614,10 +624,10 @@ async function decodePlan(){
   const scale=Math.min(1,3200/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
   const c=document.createElement('canvas');c.width=planAngle%180?h:w;c.height=planAngle%180?w:h;
   let g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.translate(c.width/2,c.height/2);g.rotate(planAngle*Math.PI/180);g.drawImage(img,-w/2,-h/2,w,h);
-  installPlan(c);$('planFileStatus').textContent='図面読み込み完了。「図面の寸法を自動認識」を押してください。';
+  installPlan(c);v15Remember(c);$('planFileStatus').textContent='図面読み込み完了。「図面の寸法を自動認識」を押してください。';
  }catch(e){if(version===planVersion)$('planFileStatus').textContent='図面を読み込めません。JPG・PNGなどで再度選択してください。'}finally{URL.revokeObjectURL(url)}
 }
-function rotateDrawing(){if(!planFile||planBusy)return;v12ManualRotation=true;v12AutoDone=true;v12PhotoGeometry='手動90°回転（台形補正なし）';planAngle=(planAngle+90)%360;decodePlan()}
+function rotateDrawing(){if(!planFile||planBusy)return;if(!isPdfFile(planFile)&&v15GeometryReady&&planSource){if(!v15SafeToChange())return;planAngle=(planAngle+90)%360;v15UseGeometry(v12Rotate(planSource,90),v12PhotoGeometry+' ／ 手動90°回転');v12ManualRotation=true;v12AutoDone=true;return}v12ManualRotation=true;v12AutoDone=true;v12PhotoGeometry='手動90°回転（台形補正なし）';planAngle=(planAngle+90)%360;decodePlan()}
 function replaceImportedFaces(out){F=F.filter(f=>!f.autoImported||(f.importKey||'image')!==planImportKey).concat(out)}
 
 function renderPlan(){if(!planSource)return;const g=planCanvasEl.getContext('2d');g.clearRect(0,0,planCanvasEl.width,planCanvasEl.height);g.drawImage(planSource,0,0);drawAuto(g);drawEdits(g);dimDraw(g);const r=Math.max(5,planCanvasEl.width/230),stroke=Math.max(2,r/3);function mark(p,color){g.fillStyle=color;g.strokeStyle='white';g.lineWidth=stroke;g.beginPath();g.arc(p.x,p.y,r,0,Math.PI*2);g.fill();g.stroke();g.beginPath();g.strokeStyle=color;g.moveTo(p.x-r*1.7,p.y);g.lineTo(p.x+r*1.7,p.y);g.moveTo(p.x,p.y-r*1.7);g.lineTo(p.x,p.y+r*1.7);g.stroke()}
@@ -1154,6 +1164,40 @@ function v12Geometry(c){
  if(cost(ah)+cost(av)>=(cost(hs)+cost(vs))*.90)return {c,mode:'未補正（原図の歪みを確認）',hs,vs};
  return {c:output,mode:'傾き・台形補正済み（推定）',hs,vs};
 }
+// Geometry is computed locally. The output retains every corner in automatic modes.
+function v15Solve(A,b){let n=b.length,M=A.map((r,i)=>[...r,b[i]]);for(let i=0;i<n;i++){let j=i;for(let k=i+1;k<n;k++)if(Math.abs(M[k][i])>Math.abs(M[j][i]))j=k;if(Math.abs(M[j][i])<1e-10)return null;[M[i],M[j]]=[M[j],M[i]];let d=M[i][i];for(let l=i;l<=n;l++)M[i][l]/=d;for(let k=0;k<n;k++)if(k!==i){let f=M[k][i];for(let l=i;l<=n;l++)M[k][l]-=f*M[i][l]}}return M.map(r=>r[n])}
+function v15Homography(from,to){let A=[],b=[];for(let i=0;i<4;i++){let {x,y}=from[i],u=to[i].x,v=to[i].y;A.push([x,y,1,0,0,0,-u*x,-u*y],[0,0,0,x,y,1,-v*x,-v*y]);b.push(u,v)}return v15Solve(A,b)}
+function v15Map(m,x,y){let d=1+m[6]*x+m[7]*y;return {x:(m[0]*x+m[1]*y+m[2])/d,y:(m[3]*x+m[4]*y+m[5])/d}}
+function v15Warp(c,w,h,map){let out=v12Canvas(w,h),g=out.getContext('2d'),dst=g.createImageData(w,h),src=v12Pixels(c).data,W=c.width,H=c.height;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let p=map(x,y),k=(y*w+x)*4;if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<-.0001||p.y<-.0001||p.x>W-1+.0001||p.y>H-1+.0001){dst.data[k]=dst.data[k+1]=dst.data[k+2]=dst.data[k+3]=255;continue}let u=Math.max(0,Math.min(W-1,p.x)),v=Math.max(0,Math.min(H-1,p.y)),ix=Math.min(W-2,Math.floor(u)),iy=Math.min(H-2,Math.floor(v)),fx=u-ix,fy=v-iy,i=(iy*W+ix)*4;for(let t=0;t<3;t++)dst.data[k+t]=(src[i+t]*(1-fx)+src[i+4+t]*fx)*(1-fy)+(src[i+W*4+t]*(1-fx)+src[i+W*4+4+t]*fx)*fy;dst.data[k+3]=255}g.putImageData(dst,0,0);return out}
+function v15Quad(points,w,h){if(points.length!==4||points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.y<0||p.x>w-1||p.y>h-1))return null;let cross=(a,b,c)=>(b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);let a=points.map((p,i)=>cross(p,points[(i+1)%4],points[(i+2)%4]));if(!a.every(x=>x>w*h*.003))return null;let area=points.reduce((s,p,i)=>s+p.x*points[(i+1)%4].y-p.y*points[(i+1)%4].x,0)/2;if(area<w*h*.08)return null;let W=(dist(points[0],points[1])+dist(points[3],points[2]))/2,H=(dist(points[0],points[3])+dist(points[1],points[2]))/2;if(W<50||H<50||W/H>12||H/W>12)return null;let scale=Math.min(1,3200/Math.max(W+1,H+1));return {w:Math.max(2,Math.round((W+1)*scale)),h:Math.max(2,Math.round((H+1)*scale))}}
+function v15ManualWarp(c,points){let dim=v15Quad(points,c.width,c.height);if(!dim)return null;let {w,h}=dim,rect=[{x:0,y:0},{x:w-1,y:0},{x:w-1,y:h-1},{x:0,y:h-1}],m=v15Homography(rect,points);if(!m||rect.some(p=>1+m[6]*p.x+m[7]*p.y<.25))return null;return v15Warp(c,w,h,(x,y)=>v15Map(m,x,y))}
+function v15Mini(c,max=700){let f=Math.min(1,max/Math.max(c.width,c.height));if(f===1)return c;let a=v12Canvas(Math.round(c.width*f),Math.round(c.height*f));a.getContext('2d').drawImage(c,0,0,a.width,a.height);return a}
+function v15Stats(c){let n=v12Normalize(c),hs=v12BandSlopes(n.mask,n.w,n.h),vs=v12BandSlopes(n.mask,n.w,n.h,true);let avg=(a,d)=>a.length>=3?a.reduce((s,v)=>s+Math.abs(v.s),0)/a.length:.10;return {n,hs,vs,cost:avg(hs)+avg(vs),hf:v12FitSlopes(hs,n.h),vf:v12FitSlopes(vs,n.w)}}
+function v15Project(c,model,factor=1){let w=c.width,h=c.height,mx=(w-1)/2,my=(h-1)/2,a=model.a*factor,b=model.b*factor,p=model.p*factor/w,q=model.q*factor/h,det=1-a*b;if(det<.7)return null;let xs=[],ys=[];for(let x of [-mx,mx])for(let y of [-my,my]){let X=(x-a*y)/det,Y=(y-b*x)/det,d=1-p*X-q*Y;if(d<.45)return null;xs.push(X/d);ys.push(Y/d)}let minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),f=Math.max(1,(maxX-minX)/(w-1),(maxY-minY)/(h-1)),cx=(maxX+minX)/2,cy=(maxY+minY)/2;if(f>1.5)return null;return v15Warp(c,w,h,(x,y)=>{let X=(x-mx)*f+cx,Y=(y-my)*f+cy,d=1+p*X+q*Y;return {x:(X+a*Y)/d+mx,y:(Y+b*X)/d+my}})}
+function v15Median(a){let s=[...a].sort((x,y)=>x-y);return s.length?s[Math.floor(s.length/2)]:0}
+// Estimate a shared gentle bend only from several long independently detected lines.
+function v15BendEstimate(stats,vertical=false){let {mask:m,w,h}=stats.n,W=vertical?h:w,H=vertical?w:h,lines=vertical?stats.vs:stats.hs,out=[];const pix=(x,y)=>x>=0&&x<W&&y>=0&&y<H?m[vertical?x*w+y:y*w+x]:0;
+ for(let line of lines){let points=[],radius=Math.max(3,Math.round(H*.024)),half=Math.max(8,Math.round(W*.038));for(let j=0;j<9;j++){let t=(j-4)/5,x0=Math.round(W*(.5+t*.5)),pred=line.y+line.s*(x0-W/2),best=null;for(let off=-radius;off<=radius;off++){let num=0,count=0;for(let x=Math.max(0,x0-half);x<=Math.min(W-1,x0+half);x++){let y=Math.round(pred+off+line.s*(x-x0));num+=pix(x,y)||pix(x,y-1)||pix(x,y+1);count++}let score=num/count-.013*Math.abs(off);if(!best||score>best.score)best={t,off,score,cover:num/count}}if(best.cover>.48)points.push(best)}
+  if(points.length<7||points[0].t>-.6||points.at(-1).t<.6)continue;let fit=ps=>{let A=Array.from({length:3},(_,i)=>Array.from({length:3},(_,j)=>ps.reduce((s,p)=>s+p.t**(i+j),0))),b=[0,1,2].map(i=>ps.reduce((s,p)=>s+p.off*p.t**i,0));return v15Solve(A,b)};let f=fit(points);if(!f)continue;let residual=p=>Math.abs(p.off-f[0]-f[1]*p.t-f[2]*p.t*p.t),ok=points.filter(p=>residual(p)<=3);if(ok.length<6)continue;f=fit(ok);if(f&&Math.abs(f[2])<H*.055)out.push(f[2]);}
+ if(out.length<3)return {value:0,support:out.length,all:out};let med=v15Median(out),same=out.filter(v=>Math.sign(v)===Math.sign(med)&&Math.abs(v-med)<Math.max(2.5,Math.abs(med)*.65));return {value:same.length>=3&&Math.abs(med)>=2?med/H:0,support:same.length,all:out};}
+function v15Bend(c,bx,by){let w=c.width,h=c.height,f=1+3*Math.max(Math.abs(bx),Math.abs(by));return v15Warp(c,w,h,(x,y)=>{let X=(x-(w-1)/2)*f,Y=(y-(h-1)/2)*f;return {x:X+(w-1)/2+bx*w*(2*Y/h)**2,y:Y+(h-1)/2+by*h*(2*X/w)**2}})}
+function v15Strong(c){let mini=v15Mini(c),stats=v15Stats(mini),m={a:stats.vf?.b||v15Median(stats.vs.map(x=>x.s)),b:stats.hf?.b||v15Median(stats.hs.map(x=>x.s)),p:-(stats.hf?.k||0)*mini.width,q:-(stats.vf?.k||0)*mini.height};let clamp=(x,a)=>Math.max(-a,Math.min(a,x));m.a=clamp(m.a,.15);m.b=clamp(m.b,.15);m.p=clamp(m.p,.28);m.q=clamp(m.q,.28);let best={factor:0,stats,mini};if(stats.hs.length>=3&&stats.vs.length>=3&&Math.max(...Object.values(m).map(Math.abs))>.009){for(let f of [1,.55]){let trial=v15Project(mini,m,f);if(!trial)continue;let s=v15Stats(trial);if(s.hs.length>=3&&s.vs.length>=3&&s.cost<best.stats.cost-.003)best={factor:f,stats:s,mini:trial}}}let out=c,parts=[];if(best.factor&&best.stats.cost<stats.cost*.90){out=v15Project(c,m,best.factor)||c;if(out!==c)parts.push('傾き・台形補正')}else best={factor:0,stats,mini};let hx=v15BendEstimate(best.stats),hy=v15BendEstimate(best.stats,true);if(hx.value||hy.value){let trial=v15Bend(best.mini,hy.value,hx.value),s=v15Stats(trial),h2=v15BendEstimate(s),v2=v15BendEstimate(s,true),before=Math.abs(hx.value)+Math.abs(hy.value),after=Math.abs(h2.value)+Math.abs(v2.value);if(s.hs.length>=3&&s.vs.length>=3&&s.cost<=best.stats.cost+.006&&after<before*.65&&(!hx.value||h2.support>=3)&&(!hy.value||v2.support>=3)){out=v15Bend(out,hy.value,hx.value);parts.push('湾曲補正');best.stats=s}}
+ return {c:out,mode:parts.length?'強力：'+parts.join('・')+'済み（推定）':'強力：確実な補正を検出できず（4点補正を推奨）',before:stats.cost,after:best.stats.cost,model:m,factor:best.factor,bend:{hx,hy}}}
+
+let v15Original=null,v15OriginalAngle=0,v15GeometryReady=false,v15PreviewSource=null,v15PreviewMode='after',v15Points=[];
+function v15Remember(c){v15Original=c;v15OriginalAngle=planAngle;v15GeometryReady=false;v15PreviewMode='after';v15PreviewSource=null;v15Points=[];if($('v15Panel'))$('v15Panel').open=false}
+function v15OrientedOriginal(){return !v15Original?planSource:v12Rotate(v15Original,(planAngle-v15OriginalAngle+360)%360)}
+function v15SafeToChange(){if(!planSource||!planFile||isPdfFile(planFile)||planBusy)return false;return !(planScale.x||planScale.y||autoRows.length||dimCandidates.length)||confirm('写真の補正を変更すると、現在の基準寸法・認識候補・未確定の施工候補をリセットします。確定済みの施工面は保持します。続けますか？')}
+function v15PreviewZoom(){$('v15Preview').style.width=(Number($('v15Zoom').value)||100)+'%'}
+function v15PreviewDraw(){let el=$('v15Preview');if(!el||!$('v15Panel').open||!planSource)return;let source=v15PreviewMode==='after'?planSource:v15OrientedOriginal();if(!source)return;v15PreviewSource=source;let f=Math.min(1,1000/Math.max(source.width,source.height));el.width=Math.round(source.width*f);el.height=Math.round(source.height*f);let g=el.getContext('2d');g.drawImage(source,0,0,el.width,el.height);v15PreviewZoom();if(v15PreviewMode==='manual'){let pts=v15Points.map(p=>({x:p.x*el.width/source.width,y:p.y*el.height/source.height}));g.lineWidth=Math.max(2,el.width/250);g.strokeStyle='#e8590c';g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));if(pts.length===4)g.closePath();g.stroke();pts.forEach((p,i)=>{g.fillStyle='#e8590c';g.beginPath();g.arc(p.x,p.y,Math.max(6,el.width/85),0,2*Math.PI);g.fill();g.fillStyle='white';g.font='bold '+Math.max(13,el.width/48)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(String(i+1),p.x,p.y)});$('v15PreviewNote').textContent=pts.length<4?'次に指定：'+['左上','右上','右下','左下'][pts.length]+'（'+pts.length+'/4）':'4点指定済み。範囲を確認して補正を適用してください。'}else $('v15PreviewNote').textContent=v15PreviewMode==='before'?'元写真（同じ向き）':'現在の図面：'+v12PhotoGeometry;$('v15ManualActions').hidden=v15PreviewMode!=='manual';$('v15ApplyQuad').disabled=v15Points.length!==4||planBusy}
+function v15OpenPreview(mode){if(!planSource||!planFile||isPdfFile(planFile)||planBusy)return;v15PreviewMode=mode;if(mode==='manual')v15Points=[];$('v15Panel').open=true;v15PreviewDraw()}
+function v15PreviewTap(e){if(v15PreviewMode!=='manual'||planBusy||v15Points.length>=4||!v15PreviewSource)return;let r=$('v15Preview').getBoundingClientRect();if(r.width<=0||r.height<=0)return;let w=v15PreviewSource.width,h=v15PreviewSource.height,x=Math.max(0,Math.min(w-1,(e.clientX-r.left)*w/r.width)),y=Math.max(0,Math.min(h-1,(e.clientY-r.top)*h/r.height));v15Points.push({x,y});v15PreviewDraw()}
+function v15UndoPoint(){if(planBusy||v15PreviewMode!=='manual')return;v15Points.pop();v15PreviewDraw()}
+function v15ClearPoints(){if(planBusy||v15PreviewMode!=='manual')return;v15Points=[];v15PreviewDraw()}
+function v15UseGeometry(c,mode){++planVersion;installPlan(c);v15GeometryReady=true;v12AutoDone=false;v12PhotoGeometry=mode;v15PreviewMode='after';v15Points=[];$('v15Panel').open=true;$('dimStatus').textContent=mode+'。原図を確認してから寸法を自動認識してください。';v15PreviewDraw()}
+async function v15TryAuto(){if(!v15SafeToChange())return;let v=planVersion,source=v15OrientedOriginal(),strength=$('v15Strength').value;planBusy=true;$('dimScan').disabled=true;$('v15Panel').open=true;$('v15PreviewNote').textContent='写真を補正中…';try{await new Promise(r=>setTimeout(r,35));if(v!==planVersion)return;let geo=strength==='standard'?v12Geometry(source):v15Strong(source);if(v!==planVersion)return;v15UseGeometry(geo.c,geo.mode)}catch(e){if(v===planVersion)$('dimStatus').textContent='補正できませんでした。元の図面は保持しています。'}finally{planBusy=false;$('dimScan').disabled=false;v15PreviewDraw()}}
+async function v15ApplyQuad(){if(v15Points.length!==4||!v15SafeToChange())return;let v=planVersion,source=v15PreviewSource,pts=v15Points.map(p=>({...p}));if(!source||!v15Quad(pts,source.width,source.height)){$('v15PreviewNote').textContent='4点が交差しているか、範囲が狭すぎます。左上→右上→右下→左下の順に広く指定してください。';return}planBusy=true;$('dimScan').disabled=true;try{await new Promise(r=>setTimeout(r,35));if(v!==planVersion)return;let c=v15ManualWarp(source,pts);if(!c){$('v15PreviewNote').textContent='補正が強すぎます。4点を指定し直してください。';return}v15UseGeometry(c,'4点補正済み（指定範囲・形状は推定）')}finally{planBusy=false;$('dimScan').disabled=false;}}
+
 function v12Crop(c,x,y,w,h,scale=1){x=Math.max(0,Math.round(x));y=Math.max(0,Math.round(y));w=Math.max(1,Math.min(c.width-x,Math.round(w)));h=Math.max(1,Math.min(c.height-y,Math.round(h)));let a=v12Canvas(Math.ceil(w*scale)+32,Math.ceil(h*scale)+32),g=a.getContext('2d');g.fillStyle='white';g.fillRect(0,0,a.width,a.height);g.imageSmoothingQuality='high';g.drawImage(c,x,y,w,h,16,16,w*scale,h*scale);return {a,x,y,w,h,scale}}
 function v12Number(s){let t=String(s).trim().normalize('NFKC');if(!/^(?:\d{2,6}|\d{1,3}(?:,\d{3})+)$/.test(t))return null;let n=Number(t.replace(/,/g,''));return n>=100&&n<=100000?n:null}
 function v12Words(data,t){
@@ -1237,7 +1281,7 @@ function v12Pack(c,rects,maxW=1600,maxH=1850){
 }
 function v12Unpack(data,pack){let out=[];for(let t of pack.tiles){let words=[];for(let word of data.words||[]){let b=word.bbox;if(b&&b.x0>=t.ax+8&&b.x1<=t.ax+t.a.width-8&&b.y0>=t.ay+8&&b.y1<=t.ay+t.a.height-8)words.push({...word,bbox:{x0:b.x0-t.ax,x1:b.x1-t.ax,y0:b.y0-t.ay,y1:b.y1-t.ay}})}out.push(...v12Words({words},t))}return out}
 let v12AutoDone=false,v12ManualRotation=false,v12Cancel=false,v12PhotoGeometry='未実行';
-function v12RestorePhoto(){if(planBusy||!planFile||isPdfFile(planFile))return;if((planScale.x||planScale.y||autoRows.length)&&!confirm('現在の基準点と未確定の施工候補をリセットして元の写真に戻しますか？'))return;v12ManualRotation=true;v12AutoDone=true;v12PhotoGeometry='元写真（補正なし）';$('v12AutoOrient').checked=false;planAngle=0;decodePlan()}
+function v12RestorePhoto(){if(planBusy||!planFile||isPdfFile(planFile))return;if((planScale.x||planScale.y||autoRows.length||dimCandidates.length)&&!confirm('現在の基準点・認識候補・未確定の施工候補をリセットして元の写真に戻しますか？'))return;v12ManualRotation=true;v12AutoDone=true;v12PhotoGeometry='元写真（補正なし）';$('v12AutoOrient').checked=false;planAngle=0;decodePlan()}
 function v12Abort(){v12Cancel=true;$('v12Stop').disabled=true;$('dimStatus').textContent='現在の認識処理が終了したら中止します…'}
 function v12Guard(v){if(v!==planVersion||v12Cancel)throw new Error('v12-cancel')}
 async function v12ReadTiles(worker,c,rects,v,label){
@@ -1254,7 +1298,7 @@ function v12ToCandidate(q,c,angle){
  return {axis,points:[p,r],len,thumb:t.a,mm:q.mm,confidence:q.confidence,selected:false,score:L.score,agree:q.scaleAgree?1:0,ocrMethod:'photo12',ocrConflict:!!q.conflict,altMm:q.alt,review:level,scaleConflict:!!q.scaleConflict,lineAmbiguous:!!L.ambiguous,chainAgree:!!q.chainAgree,chainSum:q.chainSum||null,seen:q.seen||1};
 }
 function v12Unique(rows){let out=[];for(let q of rows.map(r=>({...r})).sort((a,b)=>(b.review==='high')-(a.review==='high')||b.agree-a.agree||b.confidence-a.confidence||b.score-a.score)){let old=out.find(r=>r.axis===q.axis&&Math.hypot((r.points[0].x+r.points[1].x-q.points[0].x-q.points[1].x)/2,(r.points[0].y+r.points[1].y-q.points[0].y-q.points[1].y)/2)<9&&Math.abs(r.len-q.len)<Math.max(9,r.len*.12));if(!old)out.push(q);else if(old.mm!==q.mm){old.ocrConflict=true;old.altMm=q.mm;old.review='medium'}else{old.seen+=q.seen;if(old.review!=='high'&&old.agree&&old.seen>=2&&old.confidence>=85&&!old.lineAmbiguous&&!old.ocrConflict&&!old.scaleConflict)old.review='high'}}return out}
-// Ver.14: checkbox reflects OCR review level, independent of scale validation.
+// Ver.15: checkbox reflects OCR review level, independent of scale validation.
 function v14AutoCheck(rows){
  let x=0,y=0;
  for(const r of rows){
@@ -1269,8 +1313,8 @@ async function v12ScanPhoto(){
  if(!planSource||planBusy)return;let v=planVersion;planBusy=true;v12Cancel=false;$('dimScan').disabled=true;$('v12Stop').hidden=false;$('v12Stop').disabled=false;$('dimApply').disabled=true;$('v12Unlinked').hidden=true;dimCandidates=[];dimScanVersion=v;
  try{
   await new Promise(r=>setTimeout(r,35));v12Guard(v);$('dimStatus').textContent='写真の補正とOCRを準備中…';
-  if(!v12AutoDone&&$('v12AutoOrient').checked&&!planScale.x&&!planScale.y&&!autoRows.length){
-   let geo=v12Geometry(planSource);v12PhotoGeometry=geo.mode;if(geo.c!==planSource){installPlan(geo.c);dimScanVersion=v;}
+  if(!v12AutoDone&&!v15GeometryReady&&$('v12AutoOrient').checked&&!planScale.x&&!planScale.y&&!autoRows.length){
+   let geo=$('v15Strength').value==='standard'?v12Geometry(planSource):v15Strong(planSource);v12PhotoGeometry=geo.mode;v15GeometryReady=true;if(geo.c!==planSource){installPlan(geo.c);dimScanVersion=v;}
   }
   await loadPlanOCR();if(!planWorker)planWorker=await Tesseract.createWorker('eng',1);
   await planWorker.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});
@@ -1281,7 +1325,7 @@ async function v12ScanPhoto(){
   if(!v12AutoDone&&$('v12AutoOrient').checked&&!v12ManualRotation&&!planScale.x&&!planScale.y&&!autoRows.length&&winner&&score(winner)>=5&&score(winner)>score(order[1])*1.35){
    let prev=margin;planAngle=(planAngle+winner)%360;installPlan(v12Rotate(planSource,winner));dimScanVersion=v;margin={};for(let k of [0,90,180,270])margin[k]=prev[(k+winner)%360];v12PhotoGeometry+=' ／ '+winner+'°自動回転';
   }else if(!v12AutoDone&&winner&&$('v12AutoOrient').checked&&!v12ManualRotation)v12PhotoGeometry+=' ／ 向きは手動で確認';
-  v12AutoDone=true;let rows=[],unlinked=[];
+  v12AutoDone=true;v15PreviewMode='after';v15Points=[];v15PreviewDraw();let rows=[],unlinked=[];
   // OCR in the best direction on each axis, and reuse the opposite margin pass.
   for(let pair of [[0,180],[90,270]]){
    let a=pair.slice().sort((x,y)=>score(y)-score(x))[0];
