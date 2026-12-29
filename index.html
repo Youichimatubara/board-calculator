@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>石膏ボード拾い出し Ver.12</title>
+<title>石膏ボード拾い出し Ver.13</title>
 <style>
 body{font:16px system-ui;background:#eef2f5;color:#172b39;max-width:800px;margin:auto;padding:16px}
 section{background:white;border-radius:12px;padding:16px;margin:12px 0}
@@ -119,7 +119,7 @@ h2,h3{line-height:1.4}
 .dual-card-note{margin:0;padding:10px;text-align:center;font-size:13px;color:#31515f;background:#f3f7f7}
 @media(min-width:700px){.material-panels{grid-template-columns:repeat(2,minmax(0,1fr))}.material-panels:has(#ceilingMaterial[hidden]){grid-template-columns:minmax(0,1fr)}}
 </style>
-<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.12</small></h1>
+<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.13</small></h1>
 <nav class="step-nav" aria-label="拾い出しの手順">
 <button type="button" id="step1" onclick="goStep(1)" aria-current="step"><span>1</span>図面選択</button>
 <button type="button" id="step2" onclick="goStep(2)" disabled><span>2</span>寸法確認</button>
@@ -152,7 +152,7 @@ h2,h3{line-height:1.4}
 <button type="button" id="v12Stop" onclick="v12Abort()" hidden>認識を中止</button><p id="dimStatus" role="status" aria-live="polite" style="font-size:14px;margin:6px 0">図面を読み込んでから実行してください。</p>
 <details id="v12Unlinked" hidden><summary>数字のみ認識（寸法線未確定）</summary><small id="v12UnlinkedValues"></small></details><div id="dimReview" hidden>
 <h4 style="margin:0 0 5px">認識した寸法を確認・修正</h4>
-<small>番号と拡大画像を原図で確認し、数字と寸法線が正しい候補だけチェックしてください。横・縦それぞれ1件以上必要です。写真の「信頼度」はOCRと縮尺・寸法線の整合性を示します。</small>
+<small>写真は信頼度が高く縮尺に矛盾のない候補を自動チェックします。要確認の候補は手動でチェックし、原図と合わない候補は解除してください。横・縦それぞれ1件以上必要です。チェックだけでは計算を確定しません。PDFの場合も原図を確認してください。</small>
 <div id="dimRows" style="max-height:65vh;overflow:auto"></div>
 <p id="dimCheck" role="status" style="font-weight:bold;font-size:14px"></p>
 <button class="primary-action" type="button" id="dimApply" onclick="if(applyDimensions())goStep(3)" disabled>確認した寸法で施工範囲を検出</button>
@@ -1254,6 +1254,50 @@ function v12ToCandidate(q,c,angle){
  return {axis,points:[p,r],len,thumb:t.a,mm:q.mm,confidence:q.confidence,selected:false,score:L.score,agree:q.scaleAgree?1:0,ocrMethod:'photo12',ocrConflict:!!q.conflict,altMm:q.alt,review:level,scaleConflict:!!q.scaleConflict,lineAmbiguous:!!L.ambiguous,chainAgree:!!q.chainAgree,chainSum:q.chainSum||null,seen:q.seen||1};
 }
 function v12Unique(rows){let out=[];for(let q of rows.map(r=>({...r})).sort((a,b)=>(b.review==='high')-(a.review==='high')||b.agree-a.agree||b.confidence-a.confidence||b.score-a.score)){let old=out.find(r=>r.axis===q.axis&&Math.hypot((r.points[0].x+r.points[1].x-q.points[0].x-q.points[1].x)/2,(r.points[0].y+r.points[1].y-q.points[0].y-q.points[1].y)/2)<9&&Math.abs(r.len-q.len)<Math.max(9,r.len*.12));if(!old)out.push(q);else if(old.mm!==q.mm){old.ocrConflict=true;old.altMm=q.mm;old.review='medium'}else{old.seen+=q.seen;if(old.review!=='high'&&old.agree&&old.seen>=2&&old.confidence>=85&&!old.lineAmbiguous&&!old.ocrConflict&&!old.scaleConflict)old.review='high'}}return out}
+// Ver.13: initial selection of completed photo OCR only. No auto calculation.
+function v13AutoCheck(rows,scale={x:null,y:null}){
+ const eligible={x:[],y:[]},hold=(r,reason)=>{r.selected=false;r.autoSelected=false;r.autoHold=reason;r.review='medium'};
+ let highCount=0;
+ for(const r of rows){
+  if(r.ocrMethod!=='photo12')continue;
+  r.selected=false;r.autoSelected=false;delete r.autoHold;
+  if(r.review!=='high')continue;
+  highCount++;
+  if(!['x','y'].includes(r.axis)||!Number.isFinite(r.mm)||r.mm<100||r.mm>100000||!Number.isFinite(r.len)||r.len<1||!Number.isFinite(r.confidence)||r.confidence<85||!r.agree||r.manual||r.ocrConflict||r.scaleConflict||r.lineAmbiguous||(Number.isFinite(r.chainSum)&&r.chainSum!==r.mm)){
+   hold(r,'寸法または認識の整合性を確認');continue;
+  }
+  const ratio=r.mm/r.len,base=scale[r.axis];
+  if(Number.isFinite(base)&&base>0&&Math.abs(ratio/base-1)>.05){hold(r,'既存基準と縮尺差');continue}
+  eligible[r.axis].push({r,ratio});
+ }
+ const chosen={x:[],y:[]};
+ for(const axis of ['x','y']){
+  const candidates=eligible[axis].sort((a,b)=>a.ratio-b.ratio);
+  // Match the existing scale confirmation rule: each ratio must lie within
+  // 5% of the group's median. Ties keep only common candidates.
+  let best=[],n=0;
+  const fits=group=>group.length>0&&group.every(q=>Math.abs(q.ratio/group[Math.floor(group.length/2)].ratio-1)<=.05);
+  for(let lo=0;lo<candidates.length;lo++)for(let hi=lo;hi<candidates.length;hi++){
+   let size=hi-lo+1;if(size<n)continue;
+   let median=candidates[lo+Math.floor(size/2)].ratio;
+   if(Math.abs(candidates[lo].ratio/median-1)>.05||Math.abs(candidates[hi].ratio/median-1)>.05)continue;
+   let group=candidates.slice(lo,hi+1);
+   if(size>n){n=size;best=[group]}
+   else best.push(group);
+  }
+  if(best.length){let common=best[0].filter(q=>best.every(group=>group.includes(q)));if(fits(common))chosen[axis]=common.map(q=>q.r)}
+  for(const q of candidates)if(!chosen[axis].includes(q.r))hold(q.r,'同方向の縮尺差・要確認');
+ }
+ const ratio=rs=>rs.reduce((s,r)=>s+r.mm,0)/rs.reduce((s,r)=>s+r.len,0);
+ if(chosen.x.length&&chosen.y.length&&Math.abs(ratio(chosen.x)/ratio(chosen.y)-1)>.08){
+  for(const r of [...chosen.x,...chosen.y])hold(r,'横・縦の縮尺差・要確認');
+  chosen.x=[];chosen.y=[];
+ }
+ for(const r of [...chosen.x,...chosen.y]){r.selected=true;r.autoSelected=true}
+ const count=chosen.x.length+chosen.y.length;
+ return {count,highCount,held:highCount-count,x:chosen.x.length,y:chosen.y.length};
+}
+
 async function v12ScanPhoto(){
  if(!planSource||planBusy)return;let v=planVersion;planBusy=true;v12Cancel=false;$('dimScan').disabled=true;$('v12Stop').hidden=false;$('v12Stop').disabled=false;$('dimApply').disabled=true;$('v12Unlinked').hidden=true;dimCandidates=[];dimScanVersion=v;
  try{
@@ -1289,9 +1333,9 @@ async function v12ScanPhoto(){
     dimCandidates=v12Unique(rows).slice(0,160);dimCandidates.forEach((r,i)=>r.id=i+1);dimRender();
    }
   }
-  v12Guard(v);dimCandidates=v12Unique(rows).slice(0,160);dimCandidates.forEach((r,i)=>r.id=i+1);dimRender();
-  let high=dimCandidates.filter(r=>r.review==='high').length,valid=dimCandidates.length,horiz=dimCandidates.filter(r=>r.axis==='x').length,vert=valid-horiz;
-  $('dimStatus').textContent='写真補正：'+v12PhotoGeometry+'。寸法線付き候補 '+valid+'件（横 '+horiz+'／縦 '+vert+'、信頼度高 '+high+'件）。原図照合のうえチェックしてください。';
+  v12Guard(v);dimCandidates=v12Unique(rows).slice(0,160);dimCandidates.forEach((r,i)=>r.id=i+1);const autoCheck=v13AutoCheck(dimCandidates,planScale);dimRender();
+  let valid=dimCandidates.length,horiz=dimCandidates.filter(r=>r.axis==='x').length,vert=valid-horiz;
+  $('dimStatus').textContent='写真補正：'+v12PhotoGeometry+'。寸法線付き候補 '+valid+'件（横 '+horiz+'／縦 '+vert+'）。自動チェック '+autoCheck.count+'件（横 '+autoCheck.x+'／縦 '+autoCheck.y+'）'+(autoCheck.held?'、縮尺等の確認が必要な高信頼度候補 '+autoCheck.held+'件を保留':'')+'。原図と照合してから施工範囲を検出してください。';
   let uniq=[...new Set(unlinked.map(q=>q.mm))].slice(0,35);if(uniq.length){$('v12Unlinked').hidden=false;$('v12UnlinkedValues').textContent=uniq.join('、')+' mm（寸法線未確定、計算には未使用）'}
   if(!valid)$('dimStatus').textContent+=' 寸法線を確認できませんでした。手動基準点設定を使用してください。';
  }catch(e){if(v===planVersion){$('dimStatus').textContent=e.message==='v12-cancel'?'認識を中止しました。途中の候補は原図確認が必要です。':'写真OCRに失敗しました。通信状態を確認するか、手動基準点設定を使用してください。';dimRender()}if(e.message!=='v12-cancel'&&planWorker){try{await planWorker.terminate()}catch{}planWorker=null}}
@@ -1460,7 +1504,7 @@ async function scanDimensions(){
   planBusy=false;$('dimScan').disabled=false;if(v===planVersion)dimUpdate();
  }
 }
-function dimRender(){let list=$('dimRows');list.replaceChildren();$('dimReview').hidden=!dimCandidates.length;for(let axis of ['x','y']){let h=document.createElement('h4');h.textContent=axis==='x'?'横寸法':'縦寸法';h.style.margin='8px 0';list.append(h);let rs=dimCandidates.filter(r=>r.axis===axis).sort((a,b)=>Number(b.review==='high')-Number(a.review==='high')||Number(!!b.mm)-Number(!!a.mm)||(b.agree||0)-(a.agree||0)||b.score-a.score);for(let r of rs.filter((r,i)=>i<60||r.mm||r.selected)){let row=document.createElement('div');row.style.cssText='padding:6px;border-bottom:1px solid #ddd;display:flex;align-items:center;flex-wrap:wrap;gap:4px';let lab=document.createElement('label'),ck=document.createElement('input');ck.type='checkbox';ck.checked=r.selected;ck.onchange=()=>{r.selected=ck.checked;dimUpdate();renderPlan()};lab.append(ck,document.createTextNode('D'+r.id));let n=document.createElement('input');n.type='number';n.min='100';n.max='100000';n.inputMode='numeric';n.placeholder='未読';n.value=r.mm||'';n.style.width='92px';n.setAttribute('aria-label','D'+r.id+' 寸法 mm');n.oninput=()=>{r.mm=+n.value||null;if(r.ocrMethod==='photo12'){r.review='medium';r.manual=true;detail.textContent='手入力・原図確認';detail.style.background='#fff1ce';detail.style.color='#795408'}dimUpdate();renderPlan()};let t=r.thumb;t.style.cssText='max-width:120px;max-height:52px;object-fit:contain;border:1px solid #ddd';let detail=document.createElement('small');if(r.ocrMethod==='photo12'){detail.style.cssText='padding:3px 6px;border-radius:5px;background:'+(r.review==='high'?'#dff4e8':r.review==='medium'?'#fff1ce':'#fbe4e4')+';color:'+(r.review==='high'?'#175b3a':r.review==='medium'?'#795408':'#962c2c');detail.textContent=(r.review==='high'?'信頼度 高':r.review==='medium'?'要確認':'信頼度 低')+' / OCR '+Math.round(r.confidence)+'%'+(r.ocrConflict?' / 別候補 '+r.altMm+'mm':'')+(r.scaleConflict?' / 縮尺不一致':'')+(r.lineAmbiguous?' / 線の対応要確認':'')+(r.chainAgree?' / 寸法合計一致':r.chainSum?' / 合計 '+r.chainSum+'mm':'')}else detail.textContent=r.ocrConflict?'要確認：別候補 '+r.altMm+' mm':r.ocrMethod==='pdfText'?'PDF文字':r.confidence?(r.ocrMethod&&r.ocrMethod!=='normal'?'拡大認識 ':'認識 ')+Math.round(r.confidence)+'%':'';let jump=document.createElement('button');jump.type='button';jump.textContent='位置';jump.style.padding='6px';jump.onclick=()=>{let p=r.points[0],q=r.points[1];$('planZoom').value=3;setZoom();let view=$('planViewport'),rect=planCanvasEl.getBoundingClientRect();view.scrollLeft=(p.x+q.x)/2*rect.width/planCanvasEl.width-view.clientWidth/2;view.scrollTop=(p.y+q.y)/2*rect.height/planCanvasEl.height-view.clientHeight/2;view.scrollIntoView({block:'center',behavior:'smooth'});r.highlight=true;renderPlan();setTimeout(()=>{r.highlight=false;renderPlan()},2500)};row.append(lab,t,n,document.createTextNode('mm'),detail,jump);list.append(row)}}dimUpdate();renderPlan()}
+function dimRender(){let list=$('dimRows');list.replaceChildren();$('dimReview').hidden=!dimCandidates.length;for(let axis of ['x','y']){let h=document.createElement('h4');h.textContent=axis==='x'?'横寸法':'縦寸法';h.style.margin='8px 0';list.append(h);let rs=dimCandidates.filter(r=>r.axis===axis).sort((a,b)=>Number(b.review==='high')-Number(a.review==='high')||Number(!!b.mm)-Number(!!a.mm)||(b.agree||0)-(a.agree||0)||b.score-a.score);for(let r of rs.filter((r,i)=>i<60||r.mm||r.selected)){let row=document.createElement('div');row.style.cssText='padding:6px;border-bottom:1px solid #ddd;display:flex;align-items:center;flex-wrap:wrap;gap:4px';let lab=document.createElement('label'),ck=document.createElement('input');ck.type='checkbox';ck.checked=r.selected;ck.onchange=()=>{r.selected=ck.checked;r.autoSelected=false;dimUpdate();renderPlan()};lab.append(ck,document.createTextNode('D'+r.id));let n=document.createElement('input');n.type='number';n.min='100';n.max='100000';n.inputMode='numeric';n.placeholder='未読';n.value=r.mm||'';n.style.width='92px';n.setAttribute('aria-label','D'+r.id+' 寸法 mm');n.oninput=()=>{r.mm=+n.value||null;if(r.ocrMethod==='photo12'){if(r.autoSelected){r.selected=false;ck.checked=false;r.autoSelected=false}delete r.autoHold;r.review='medium';r.manual=true;detail.textContent='手入力・原図確認';detail.style.background='#fff1ce';detail.style.color='#795408'}dimUpdate();renderPlan()};let t=r.thumb;t.style.cssText='max-width:120px;max-height:52px;object-fit:contain;border:1px solid #ddd';let detail=document.createElement('small');if(r.ocrMethod==='photo12'){detail.style.cssText='padding:3px 6px;border-radius:5px;background:'+(r.review==='high'?'#dff4e8':r.review==='medium'?'#fff1ce':'#fbe4e4')+';color:'+(r.review==='high'?'#175b3a':r.review==='medium'?'#795408':'#962c2c');detail.textContent=(r.review==='high'?'信頼度 高':r.review==='medium'?'要確認':'信頼度 低')+' / OCR '+Math.round(r.confidence)+'%'+(r.ocrConflict?' / 別候補 '+r.altMm+'mm':'')+(r.scaleConflict?' / 縮尺不一致':'')+(r.lineAmbiguous?' / 線の対応要確認':'')+(r.chainAgree?' / 寸法合計一致':r.chainSum?' / 合計 '+r.chainSum+'mm':'')+(r.autoHold?' / '+r.autoHold:'')}else detail.textContent=r.ocrConflict?'要確認：別候補 '+r.altMm+' mm':r.ocrMethod==='pdfText'?'PDF文字':r.confidence?(r.ocrMethod&&r.ocrMethod!=='normal'?'拡大認識 ':'認識 ')+Math.round(r.confidence)+'%':'';let jump=document.createElement('button');jump.type='button';jump.textContent='位置';jump.style.padding='6px';jump.onclick=()=>{let p=r.points[0],q=r.points[1];$('planZoom').value=3;setZoom();let view=$('planViewport'),rect=planCanvasEl.getBoundingClientRect();view.scrollLeft=(p.x+q.x)/2*rect.width/planCanvasEl.width-view.clientWidth/2;view.scrollTop=(p.y+q.y)/2*rect.height/planCanvasEl.height-view.clientHeight/2;view.scrollIntoView({block:'center',behavior:'smooth'});r.highlight=true;renderPlan();setTimeout(()=>{r.highlight=false;renderPlan()},2500)};row.append(lab,t,n,document.createTextNode('mm'),detail,jump);list.append(row)}}dimUpdate();renderPlan()}
 function dimChosen(axis){let rs=dimCandidates.filter(r=>r.axis===axis&&r.selected);if(!rs.length||rs.some(r=>!Number.isFinite(r.mm)||r.mm<100||r.mm>100000||r.len<1))return null;let sorted=rs.map(r=>r.mm/r.len).sort((a,b)=>a-b),m=sorted[Math.floor(sorted.length/2)];return {rs,ratio:rs.reduce((s,r)=>s+r.mm,0)/rs.reduce((s,r)=>s+r.len,0),conflict:sorted.some(n=>Math.abs(n/m-1)>.05)}}
 function dimUpdate(){let a=dimChosen('x'),b=dimChosen('y'),status=[];for(let [k,d] of [['x',a],['y',b]]){let label=k==='x'?'横':'縦';status.push(!d?label+'：未確認':d.conflict?label+'：選択寸法に5%以上の不一致':label+'：'+d.rs.length+'件／'+d.ratio.toFixed(3)+' mm/px');if(d&&planScale[k]&&Math.abs(d.ratio/planScale[k]-1)>.05)status.push(label+'：現在の基準と5%以上相違')}if(a&&b&&Math.abs(a.ratio/b.ratio-1)>.08)status.push('横と縦の縮尺差が8%以上：数字・写真の歪みを確認');$('dimCheck').textContent=status.join(' ／ ');$('dimApply').disabled=planBusy||!(a&&b&&!a.conflict&&!b.conflict)}
 function applyDimensions(){if(planBusy||dimScanVersion!==planVersion)return;let a=dimChosen('x'),b=dimChosen('y');if(!a||!b||a.conflict||b.conflict)return;if(dimCandidates.some(r=>r.ocrMethod==='photo12')&&Math.abs(a.ratio/b.ratio-1)>.08&&!confirm('横・縦の縮尺に8%以上の差があります。写真の歪みや寸法線の対応を確認しましたか？'))return;let mismatch=['x','y'].some(k=>planScale[k]&&Math.abs((k==='x'?a:b).ratio/planScale[k]-1)>.05);if(mismatch&&!confirm('現在の基準寸法と5%以上の差があります。原図確認済みの寸法に更新しますか？'))return;if(autoRows.length&&!mismatch&&!confirm('現在の自動候補と編集内容を再計算しますか？'))return;dimAccepted=[...a.rs,...b.rs].map(r=>({...r,points:r.points.map(p=>({...p}))}));planScale={x:a.ratio,y:b.ratio};planCalLines={x:null,y:null};planPoints=[];lastCommittedPoint=null;calibrationText();setMode('move');$('manualCalibration').open=false;msg('確認した図面寸法で壁・天井を自動計算しました。候補を原図と照合してください。');generateAuto();return true}
