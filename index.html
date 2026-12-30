@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>石膏ボード拾い出し Ver.29</title>
+<title>石膏ボード拾い出し Ver.30</title>
 <style>
 body{font:16px system-ui;background:#eef2f5;color:#172b39;max-width:800px;margin:auto;padding:16px}
 section{background:white;border-radius:12px;padding:16px;margin:12px 0}
@@ -123,7 +123,7 @@ h2,h3{line-height:1.4}
 .dual-card-note{margin:0;padding:10px;text-align:center;font-size:13px;color:#31515f;background:#f3f7f7}
 @media(min-width:700px){.material-panels{grid-template-columns:repeat(2,minmax(0,1fr))}.material-panels:has(#ceilingMaterial[hidden]){grid-template-columns:minmax(0,1fr)}}
 </style>
-<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.29</small></h1>
+<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.30</small></h1>
 <nav class="step-nav" aria-label="拾い出しの手順">
 <button type="button" id="step1" onclick="goStep(1)" aria-current="step"><span>1</span>図面選択</button>
 <button type="button" id="step2" onclick="goStep(2)" disabled><span>2</span>寸法確認</button>
@@ -170,6 +170,10 @@ h2,h3{line-height:1.4}
 <p id="dimCheck" role="status" style="font-weight:bold;font-size:14px;background:#fff;border:1px solid #b8d7d0;border-radius:8px;padding:8px;margin:8px 0"></p>
 <div id="dimRows" style="max-height:65vh;overflow:auto"></div>
 </div>
+<div style="border:1px solid #8ebfb2;background:#eef7f3;border-radius:9px;padding:10px;margin:12px 0">
+<label for="v30Method" style="font-weight:bold;display:block">部屋の認識方法</label>
+<select id="v30Method" onchange="v30ModeChange()" style="width:100%;font-size:16px;min-height:44px;margin-top:5px"><option value="auto" selected>従来の自動認識</option><option value="paper">紙のマーカーで認識（緑・ピンク）</option><option value="screen">画面でマーカー指定（黒線は無視）</option></select>
+<p style="font-size:14px;margin:7px 0 0">マーカー方式は指定された線だけで区分します。横・縦の基準を設定してから図面上で確認できます。</p></div>
 <button class="primary-action" type="button" id="dimApply" onclick="applyDimensions()">採用した寸法で施工範囲を検出</button>
 <p id="v17Feedback" role="status" aria-live="polite"></p>
 <div id="v17Decision" hidden>
@@ -197,11 +201,11 @@ h2,h3{line-height:1.4}
 <div style="background:#edf6f5;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px;color:#164c4a"><strong>操作：</strong> 1本指でスライド＝標準スクロール、0.3秒長押し＝4倍ルーペ、指を離す＝点確定、2本指＝拡大・縮小。<br><button id="precisionButton" type="button" aria-pressed="false" onclick="armPrecision()" style="font-size:14px">精密指定（補助）</button><small> 長押し調整が難しい場合に次の1点だけ固定します。</small></div><div id="planLoupe" hidden aria-hidden="true" style="position:fixed;pointer-events:none;z-index:10000;width:156px;height:156px;border:3px solid #17415b;border-radius:50%;overflow:hidden;background:white;box-shadow:0 5px 20px #0005"><canvas id="loupeCanvas" width="312" height="312" style="width:156px;height:156px;max-width:none;display:block"></canvas><span style="position:absolute;top:8px;left:50%;transform:translateX(-50%);background:#17415b;color:white;border-radius:6px;padding:2px 7px;font:12px system-ui">4×</span></div>
 <h3 id="scopeStart" class="step-title">3. 施工範囲を確認</h3><p class="step-help">図面上の色・壁線を確認し、張らない場所は除外してください。</p>
 <div id="editTools" style="background:#f0f7f7;border-radius:8px;padding:8px;margin:8px 0"><strong>図面上で施工範囲を編集</strong><p style="font-size:14px;margin:5px 0">誤分割は「部屋 結合」で隣り合う2室をタップ。誤結合は「壁・扉を指定して分割」で対象室→実際の壁・扉の両端をタップ。指定区間だけで区切ります。L型の仕切りは続きの線を指定できます。</p><button type="button" onclick="document.getElementById('materialSettings').scrollIntoView({behavior:'smooth'})" style="font-size:13px">材料サイズ設定</button><div style="display:flex;flex-wrap:wrap;gap:3px"><button type="button" id="editMove" onclick="setMode('move')">移動</button><button type="button" data-edit="toggleWall" onclick="startEdit('toggleWall')">壁 除外/復帰</button><button type="button" data-edit="cutWall" onclick="startEdit('cutWall')">壁 部分除外</button><button type="button" data-edit="addWall" onclick="startEdit('addWall')">壁 追加</button><button type="button" data-edit="opening" onclick="startEdit('opening')">窓・ドア</button><button type="button" data-edit="faces" onclick="startEdit('faces')">片面/両面</button><button type="button" data-edit="toggleCeiling" onclick="startEdit('toggleCeiling')">天井 除外/復帰</button><button type="button" data-edit="cutCeiling" onclick="startEdit('cutCeiling')">天井 範囲除外</button><button type="button" data-edit="addCeiling" onclick="startEdit('addCeiling')">天井 追加</button><button type="button" data-edit="splitRoom" onclick="startEdit('splitRoom')">壁・扉を指定して分割</button><button type="button" id="v26ClearDraft" hidden onclick="v26ClearWallDraft()" style="min-height:44px">仕切り指定を取消</button><button type="button" data-edit="mergeRoom" onclick="startEdit('mergeRoom')">部屋 結合</button><button type="button" data-edit="roomBox" onclick="startEdit('roomBox')">部屋 範囲指定</button><button type="button" data-edit="roomPolygon" onclick="startEdit('roomPolygon')">部屋 L型・多角形</button><button type="button" id="editUndo" onclick="undoEdit()">編集を元に戻す</button></div><div id="roomPolygonTools" hidden style="margin-top:6px;padding:8px;background:white;border-radius:8px"><small>水平・垂直の角を順番に指定し、開始点に戻る形で確定します。既定では既存の天井範囲内のみを切り分けます。</small><label style="display:block;margin:8px 0"><input type="checkbox" id="v18FullPolygon"> 未検出の範囲も含めて部屋形状を登録（重なる旧区画を置換・開口は再確認）</label><div style="display:flex;flex-wrap:wrap;gap:4px"><button type="button" id="roomPolyBack" onclick="roomPolygonBack()">1点戻す</button><button type="button" id="roomPolyDone" onclick="finishRoomPolygon()">形状を確定</button><button type="button" onclick="setMode('move')">中止</button></div></div><p id="editStatus" style="font-size:14px;margin:3px 0" role="status">基準設定後、色付き候補を編集できます。</p><small>赤破線＝除外、青＝追加壁、色別の範囲＝天井の部屋。写真は変えません。タップで指定、スライドで移動。長押しで精密指定。</small><div id="editOpening" hidden><label>開口高さ mm <input id="editOH" type="number" value="2000" min="1" style="width:95px"></label><label>下端高さ mm <input id="editOY" type="number" value="0" min="0" style="width:90px"></label></div></div>
-<div style="padding:10px;background:#eaf5f1;border:1px solid #80b7ac;border-radius:9px;margin:8px 0">
+<div id="v30AutoScope" style="padding:10px;background:#eaf5f1;border:1px solid #80b7ac;border-radius:9px;margin:8px 0">
 <strong>部屋認識の外周を指定</strong><p style="margin:4px 0;font-size:14px">建物の外周が違う場合は、実際に拾う施工範囲の角を指定してから自動認識できます。</p>
 <button type="button" style="min-height:44px" onclick="v27BeginScope()">外周を指定（L型対応）</button><button id="v27ScopeReset" type="button" hidden style="min-height:44px" onclick="v27ResetScope()">自動外周に戻す</button>
 <div id="v27ScopePanel" hidden><p id="v27ScopeInfo" role="status"></p><button id="v27ScopeBack" type="button" onclick="v27ScopeBack()" style="min-height:44px">1点戻す</button><button id="v27ScopeApply" type="button" onclick="v27ApplyScope()" style="min-height:44px">指定外周で再認識</button><button type="button" onclick="v27CancelScope()" style="min-height:44px">中止</button></div></div>
-<div style="margin:8px 0;padding:10px;background:#f0f7f7;border:1px solid #a3c5c1;border-radius:9px">
+<div id="v30AutoGraph" style="margin:8px 0;padding:10px;background:#f0f7f7;border:1px solid #a3c5c1;border-radius:9px">
 <strong>壁・扉の認識境界を修正</strong><p style="font-size:14px;margin:4px 0">緑＝認識壁、紫＝扉・指定仕切り、橙＝施工範囲外周。部屋の区分だけを編集し、壁の数量は変えません。</p>
 <label style="display:flex;min-height:44px;align-items:center"><input id="v27GraphVisible" type="checkbox" onchange="renderPlan()">認識境界を表示</label>
 <button id="v27BarrierAdd" type="button" disabled style="min-height:44px" onclick="v27StartBarrier('barrierAdd27')">不足の壁・扉を2点で追加</button><button id="v27BarrierRemove" type="button" disabled style="min-height:44px" onclick="v27StartBarrier('barrierRemove27')">誤った仕切りをタップで解除</button>
@@ -210,6 +214,24 @@ h2,h3{line-height:1.4}
 <div id="v20CorrectPanel" hidden style="background:#fff;border:2px solid #16855c;border-radius:9px;padding:10px;margin:8px 0"><strong id="v20CorrectName"></strong><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" onclick="v20ChangeShape('rect')">長方形（2点）</button><button type="button" onclick="v20ChangeShape('poly')">L型・多角形</button><button type="button" onclick="v20ResetPoints()">点をやり直す</button><button type="button" onclick="setMode('move')">中止</button></div><p id="v20CorrectInfo" role="status" style="font-weight:600;margin:6px 0"></p><button type="button" id="v20PreviewPolygon" hidden onclick="finishRoomPolygon()">形状をプレビュー</button><button type="button" id="v20ApplyCorrection" onclick="v20ApplyCorrection()" disabled style="min-height:44px">この形状に置き換える</button><small>長押しルーペで実際の内法の角を指定。面積は設定した縮尺からの概算です。</small></div>
 <div id="v21TapPanel" hidden style="border:2px solid #126b69;padding:10px;margin:8px 0;border-radius:10px;background:#fff"><strong>部屋分けを室内点からやり直す</strong><p id="v21TapInfo" role="status"></p><div style="display:flex;flex-wrap:wrap;gap:4px"><button id="v21TapBack" type="button" onclick="v21TapBack()">1点戻す</button><button id="v21TapPreview" type="button" onclick="v21PreviewTap()">仮区分を見る</button><button id="v21TapApply" type="button" onclick="v21ApplyTap()">この区分を適用</button><button type="button" onclick="setMode('move')">中止</button></div><small>正しい部屋の数だけ、室内を1回ずつタップします。形状は推定なので確認が必要です。</small></div>
 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0;padding:8px;background:#fff7d7;border-radius:8px"><strong style="color:#785000">黄色＝未認識・未確認（丸は部屋名の位置）</strong><button type="button" style="min-height:44px" onclick="v27ReviewNarrow()">壁厚・狭小部だけ一括対象外</button><button type="button" style="min-height:44px" data-edit="gapAdd25" onclick="startEdit('gapAdd25')">黄色を部屋に追加</button><button type="button" style="min-height:44px" data-edit="gapExclude25" onclick="startEdit('gapExclude25')">黄色を対象外に</button><label style="min-height:44px;display:flex;align-items:center"><input type="checkbox" id="v25DimVisible" checked onchange="v25ShowDimensions()">寸法番号を表示</label><label style="min-height:44px;display:flex;align-items:center"><input type="checkbox" id="v26ShowOriginal" onchange="renderPlan()">原図だけ表示</label><p id="v25CoverageNotice" role="status" style="width:100%;margin:2px 0;color:#785000;font-weight:600"></p></div>
+<div id="v30Panel" hidden style="border:2px solid #16855c;border-radius:10px;padding:10px;margin:8px 0;background:#f3fbf7">
+<strong>マーカーで壁・扉を指定</strong>
+<p id="v30PaperGuide" style="font-size:14px;margin:5px 0">紙に太めの蛍光緑（または水色）で外周・壁を一筆ずつ直線で引き、ピンクで扉の開口をつないで撮影。扉の開き弧や寸法線には引かないでください。元図の印刷色が紛れる場合は「画面でマーカー指定」を選びます。</p>
+<label id="v30PaletteLabel" style="display:block;margin:8px 0;font-size:14px">紙の壁マーカー色 <select id="v30Palette" onchange="v30PaletteChanged()" style="font-size:16px;min-height:44px"><option value="green" selected>蛍光緑（白黒印刷向け）</option><option value="cyan">蛍光水色（緑色の印刷がある場合）</option></select></label><p style="margin:6px 0;font-size:14px"><span style="color:#087c38;font-weight:bold">画面の緑＝壁（外周も一周）</span>　<span style="color:#bc176d;font-weight:bold">ピンク＝扉</span>。線の両端をタップします。L型は曲がり角ごとに線をつないでください。</p>
+<div style="display:flex;flex-wrap:wrap;gap:6px">
+<button id="v30Read" type="button" onclick="v30ReadButton()" style="min-height:44px">紙マーカーを読み取る</button>
+<button id="v30Wall" type="button" onclick="v30Start('markerWall30')" style="background:#11803d;min-height:44px">緑：壁を引く</button>
+<button id="v30Door" type="button" onclick="v30Start('markerDoor30')" style="background:#c52679;min-height:44px">ピンク：扉を引く</button>
+<button id="v30Erase" type="button" onclick="v30Start('markerErase30')" style="min-height:44px">線を消す</button>
+<button type="button" onclick="setMode('move')" style="min-height:44px">移動・拡大</button>
+<button id="v30Undo" type="button" onclick="v30Undo()" style="min-height:44px">1つ戻す</button>
+<button id="v30Clear" type="button" onclick="v30Clear()" style="min-height:44px">全線を消す</button>
+</div>
+<p id="v30Status" role="status" aria-live="polite" style="font-size:14px;margin:8px 0"></p>
+<button class="primary-action" id="v30Detect" type="button" onclick="v30Run()">マーカーで部屋を認識・計算</button>
+<label id="v30OutsidePanel" hidden style="display:flex;gap:7px;align-items:center;margin:8px 0"><input type="checkbox" id="v30OutsideConfirm">橙色の閉じていない線は施工対象外として確認しました</label>
+<small>閉じた範囲だけを天井候補にします。ピンクの扉は壁の枚数に含めません。マーカーの中心線による概算なので、内法・扉上部などは実寸で修正してください。図面の変更・回転・写真補正を行うと、画面指定の線はリセットされます。</small>
+</div>
 <div id="planViewport" style="overflow:auto;max-height:65vh;border:1px solid #a9b8bf;background:#f5f5f5;overscroll-behavior:auto;-webkit-overflow-scrolling:touch;touch-action:manipulation"><canvas id="planCanvas" style="display:block;width:100%;max-width:none;height:auto;touch-action:manipulation;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none"></canvas></div>
 <p id="planStatus" role="status" aria-live="polite" style="font-weight:600;color:#126b69;margin-bottom:6px">図面を選択してください。</p>
 <button type="button" onclick="undoPoint()">選択を取り消す</button>
@@ -219,7 +241,7 @@ h2,h3{line-height:1.4}
 <p id="autoStatus" role="status" aria-live="polite">図面寸法の確認後に自動計算します。</p>
 <div id="autoSummary" aria-label="自動認識直後の合計枚数"></div>
 <div style="display:flex;gap:5px;flex-wrap:wrap"><button type="button" onclick="v17RetryScope()">自動再検出</button><button type="button" onclick="setAllAuto('wall',true)">壁を全選択</button><button type="button" onclick="setAllAuto('ceiling',true)">天井を全選択</button><button type="button" onclick="setAllAuto('all',false)">全選択解除</button></div>
-<div style="padding:8px;background:#f0f7f7;border-radius:8px;margin:8px 0"><label>壁線の認識 <select id="roomDetectMode"><option value="auto">壁・扉だけ（推奨）</option><option value="color">色付き壁線のみ</option><option value="mono">白黒のみ</option></select></label><label>扉の図形認識（最大幅） <select id="roomDoorGap"><option value="0">補完しない</option><option value="900">900 mmまで</option><option value="1200" selected>1200 mmまで</option></select></label><div><button type="button" id="roomNameScan" onclick="scanRoomNames()">部屋名を読み取る（区分は変更しない）</button></div><small>設定変更後は「自動再検出」。紫破線は建具の形状・軸の連続性が確認できた天井区分専用の推定境界。開放空間は「部屋 結合」「部屋 範囲指定」で調整。階段の天井は施工の有無をご確認ください。</small><p id="roomNameStatus" role="status" style="margin:4px 0;font-size:14px"></p></div>
+<div id="v30OldOptions" style="padding:8px;background:#f0f7f7;border-radius:8px;margin:8px 0"><label>壁線の認識 <select id="roomDetectMode"><option value="auto">壁・扉だけ（推奨）</option><option value="color">色付き壁線のみ</option><option value="mono">白黒のみ</option></select></label><label>扉の図形認識（最大幅） <select id="roomDoorGap"><option value="0">補完しない</option><option value="900">900 mmまで</option><option value="1200" selected>1200 mmまで</option></select></label><div><button type="button" id="roomNameScan" onclick="scanRoomNames()">部屋名を読み取る（区分は変更しない）</button></div><small>設定変更後は「自動再検出」。紫破線は建具の形状・軸の連続性が確認できた天井区分専用の推定境界。開放空間は「部屋 結合」「部屋 範囲指定」で調整。階段の天井は施工の有無をご確認ください。</small><p id="roomNameStatus" role="status" style="margin:4px 0;font-size:14px"></p></div>
 <div style="border:1px solid #b9d1cd;background:#eff7f5;padding:10px;border-radius:8px;margin:8px 0">
 <strong>部屋数の確認</strong><p id="v18RoomStatus" role="status" aria-live="polite" style="margin:5px 0">候補の検出後、原図と照合してください。</p>
 <div id="v18MissingLabels" style="display:flex;flex-wrap:wrap"></div>
@@ -514,9 +536,9 @@ a.click()
 let planSource=null,planFile=null,planAngle=0,planMode='move',planPoints=[],planScale={x:null,y:null},planCalLines={x:null,y:null},planCrop=null,planWorker=null,planLoad=null,planBusy=false,planVersion=0;
 const planCanvasEl=$('planCanvas');
 function msg(s){$('planStatus').textContent=s}
-function calibrationText(){const f=a=>a? a.toFixed(3)+' mm/px':'未設定';$('calStatus').textContent='横：'+f(planScale.x)+(v17ProvisionalAxis==='x'?'（仮）':'')+' ／ 縦：'+f(planScale.y)+(v17ProvisionalAxis==='y'?'（仮）':'');v17ScopeNotice()}
+function calibrationText(){const f=a=>a? a.toFixed(3)+' mm/px':'未設定';$('calStatus').textContent='横：'+f(planScale.x)+(v17ProvisionalAxis==='x'?'（仮）':'')+' ／ 縦：'+f(planScale.y)+(v17ProvisionalAxis==='y'?'（仮）':'');v17ScopeNotice();v30Update()}
 function setZoom(){let z=+$('planZoom').value;planCanvasEl.style.width=(z*100)+'%';$('zoomLabel').textContent=Number(z.toFixed(2))+'×'}
-function setMode(m){v27BarrierDraft=[];if(editMode==='scope27'){$('v26ShowOriginal').checked=false;v27Draft=[];}v26WallDraft=[];v20Correction=null;v21TapDraft=null;v19SeedArmed=false;editMode='';editPoints=[];editTarget=null;editButtons();setPanMode(false);planMode=m;editButtons();planPoints=[];planCrop=null;$('measureBox').hidden=true;$('cropBox').hidden=true;$('cropResults').hidden=true;document.querySelectorAll('[data-mode]').forEach(b=>{b.style.background=b.dataset.mode===m?'#17415b':'#126b69';b.setAttribute('aria-pressed',String(b.dataset.mode===m))});
+function setMode(m){if(typeof v30Store!=='undefined')v30State().first=null;v27BarrierDraft=[];if(editMode==='scope27'){$('v26ShowOriginal').checked=false;v27Draft=[];}v26WallDraft=[];v20Correction=null;v21TapDraft=null;v19SeedArmed=false;editMode='';editPoints=[];editTarget=null;editButtons();setPanMode(false);planMode=m;editButtons();planPoints=[];planCrop=null;$('measureBox').hidden=true;$('cropBox').hidden=true;$('cropResults').hidden=true;document.querySelectorAll('[data-mode]').forEach(b=>{b.style.background=b.dataset.mode===m?'#17415b':'#126b69';b.setAttribute('aria-pressed',String(b.dataset.mode===m))});
 const prompts={move:'移動モード：図面のスクロール・拡大のみ。',x:'横方向の既知寸法を入力し、寸法線の左端・右端を順に長押しして離す。',y:'縦方向の既知寸法を入力し、寸法線の上端・下端を順に長押しして離す。',wall:'測りたい壁の両端をタップ。横・縦の基準を設定してから測定します。',crop:'読みたい数字だけを囲むように、左上と右下をタップ。'};msg(prompts[m]);renderPlan()}
 function clearCalibration(){v17ProvisionalAxis=null;v17CancelDecision();dimAccepted=[];clearAuto();planScale={x:null,y:null};planCalLines={x:null,y:null};calibrationText();setMode('move');msg('図面の寸法を自動認識してください。手動設定も利用できます。')}
 function undoPoint(){if(planPoints.length>0)planPoints.pop();lastCommittedPoint=planPoints.length?{...planPoints[planPoints.length-1]}:null;planCrop=null;$('measureBox').hidden=true;$('cropBox').hidden=true;msg('選択を取り消しました。続けて点を指定してください。');renderPlan()}
@@ -662,7 +684,7 @@ async function decodePlan(){
 function rotateDrawing(){if(!planFile||planBusy)return;if(!isPdfFile(planFile)&&v15GeometryReady&&planSource){if(!v15SafeToChange())return;planAngle=(planAngle+90)%360;v15UseGeometry(v12Rotate(planSource,90),v12PhotoGeometry+' ／ 手動90°回転');v12ManualRotation=true;v12AutoDone=true;return}v12ManualRotation=true;v12AutoDone=true;v12PhotoGeometry='手動90°回転（台形補正なし）';planAngle=(planAngle+90)%360;decodePlan()}
 function replaceImportedFaces(out){F=F.filter(f=>!f.autoImported||(f.importKey||'image')!==planImportKey).concat(out)}
 
-function renderPlan(){if(!planSource)return;const g=planCanvasEl.getContext('2d');g.clearRect(0,0,planCanvasEl.width,planCanvasEl.height);g.drawImage(planSource,0,0);if(editMode==='roomTap21'){v21DrawTap(g)}else{if(!$('v26ShowOriginal').checked){drawAuto(g);drawEdits(g);dimDraw(g);}v26DrawWallDraft(g);v20DrawCorrection(g);v27DrawScope(g);v27DrawGraph(g);}const r=Math.max(5,planCanvasEl.width/230),stroke=Math.max(2,r/3);function mark(p,color){g.fillStyle=color;g.strokeStyle='white';g.lineWidth=stroke;g.beginPath();g.arc(p.x,p.y,r,0,Math.PI*2);g.fill();g.stroke();g.beginPath();g.strokeStyle=color;g.moveTo(p.x-r*1.7,p.y);g.lineTo(p.x+r*1.7,p.y);g.moveTo(p.x,p.y-r*1.7);g.lineTo(p.x,p.y+r*1.7);g.stroke()}
+function renderPlan(){if(!planSource)return;const g=planCanvasEl.getContext('2d');g.clearRect(0,0,planCanvasEl.width,planCanvasEl.height);g.drawImage(planSource,0,0);if(editMode==='roomTap21'){v21DrawTap(g)}else{if(!$('v26ShowOriginal').checked){drawAuto(g);drawEdits(g);dimDraw(g);}v26DrawWallDraft(g);v20DrawCorrection(g);v27DrawScope(g);v27DrawGraph(g);v30Draw(g);}const r=Math.max(5,planCanvasEl.width/230),stroke=Math.max(2,r/3);function mark(p,color){g.fillStyle=color;g.strokeStyle='white';g.lineWidth=stroke;g.beginPath();g.arc(p.x,p.y,r,0,Math.PI*2);g.fill();g.stroke();g.beginPath();g.strokeStyle=color;g.moveTo(p.x-r*1.7,p.y);g.lineTo(p.x+r*1.7,p.y);g.moveTo(p.x,p.y-r*1.7);g.lineTo(p.x,p.y+r*1.7);g.stroke()}
 function line(points,color,label){if(!points||!points.length)return;points.forEach(p=>mark(p,color));if(points.length===2){let [a,b]=points;g.strokeStyle=color;g.lineWidth=stroke*1.5;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();if(label){const font=Math.max(22,planCanvasEl.width/80);g.font='bold '+font+'px sans-serif';const width=g.measureText(label).width;const x=Math.max(0,Math.min(planCanvasEl.width-width-12,(a.x+b.x)/2-width/2)),y=Math.max(font+8,(a.y+b.y)/2-r*2);g.fillStyle='white';g.fillRect(x-4,y-font,width+8,font+6);g.fillStyle=color;g.fillText(label,x,y)}}}
 for(let key of ['x','y'])if(planCalLines[key])line(planCalLines[key].points,key==='x'?'#006bba':'#7b3cb3',planCalLines[key].mm+' mm 基準');
 if(planMode==='crop'&&planPoints.length===2){let [a,b]=planPoints;g.strokeStyle='#c44d00';g.lineWidth=stroke*1.5;g.strokeRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(a.x-b.x),Math.abs(a.y-b.y));planPoints.forEach(p=>mark(p,'#c44d00'))}else if(planMode==='wall'&&planPoints.length===2){const m=wallLength(planPoints);line(planPoints,'#c44d00',m? Math.round(m)+' mm (推定)':'')}else line(planPoints,'#c44d00','');drawCommitted(g)}
@@ -2801,6 +2823,275 @@ function v29BuildStructural(){
  }));
  return {e,zones,h,v,doorsH,doorsV,outer,reviewZones,scope,checked,verified29,trimmed29,takeoffH,takeoffV,grouping,reviewByGroup};
 }
+// Marker-only geometry. No monochrome lines, OCR labels, automatic wall
+// inference or assumed room shapes participate in these modes.
+let v30Store={source:null,version:-1,photo:null,segments:[],undo:[],first:null,dirty:true,resultMode:null};
+function v30Method(){return $('v30Method')?.value||'auto'}
+function v30State(){
+ if(v30Store.source!==planSource||v30Store.version!==planVersion){
+  v30Store={source:planSource,version:planVersion,photo:null,segments:[],undo:[],first:null,dirty:true,resultMode:null};
+ }
+ return v30Store;
+}
+function v30ModeChange(){
+ let s=v30State();s.first=null;s.dirty=true;s.lastError=null;s.outside=0;s.outsideLines=[];$('v30OutsideConfirm').checked=false;setMode('move');
+ if(v30Method()!=='auto'){$('v26ShowOriginal').checked=true;if(s.resultMode!==v30Method())$('autoBox').hidden=true}
+ else {$('v26ShowOriginal').checked=false;$('autoBox').hidden=true}
+ v30Update();renderPlan();
+}
+function v30Visible(s=v30State()){return v30Method()==='screen'?s.segments.filter(l=>l.source==='screen'):s.segments}
+function v30Update(){
+ if(!$('v30Panel'))return;
+ let mode=v30Method(),s=v30State(),active=mode!=='auto',cal=planScale.x>0&&planScale.y>0;
+ $('v30Panel').hidden=!active||!planSource;$('editTools').hidden=active&&s.dirty;$('v30AutoScope').hidden=active;$('v30AutoGraph').hidden=active;$('v30OldOptions').hidden=active;$('v30PaperGuide').hidden=mode!=='paper';$('v30PaletteLabel').hidden=mode!=='paper';
+ $('v30Read').hidden=mode!=='paper';$('v30Read').disabled=!cal||planBusy;
+ for(let id of ['v30Wall','v30Door','v30Erase','v30Detect'])$(id).disabled=!cal||planBusy;
+ $('v30Undo').disabled=!s.first&&!s.undo.length;
+ $('v30Clear').disabled=!v30Visible(s).length&&!s.first;
+ $('v30OutsidePanel').hidden=!s.outside||s.dirty;
+ $('v30Status').textContent=s.lastError&&!s.dirty?s.lastError:!cal?'先に横・縦の基準寸法を設定してください。':s.first?'始点を指定しました。次に終点をタップしてください。':(mode==='paper'&&!s.photo?'紙マーカーを検出するか、緑・ピンクの線を画面で追加してください。':'緑（壁） '+v30Visible(s).filter(l=>l.kind==='wall').length+' 本／ピンク（扉） '+v30Visible(s).filter(l=>l.kind==='door').length+' 本。'+(s.dirty?'閉じた区画を計算してください。':'計算済み。原図と照合してください。'));
+ for(let [id,m] of [['v30Wall','markerWall30'],['v30Door','markerDoor30'],['v30Erase','markerErase30']]){let on=editMode===m;$(id).setAttribute('aria-pressed',String(on));$(id).style.outline=on?'3px solid #17415b':'none';$(id).style.outlineOffset='2px'}
+}
+function v30MarkDirty(){let s=v30State();s.dirty=true;s.lastError=null;s.outside=0;s.outsideLines=[];$('v30OutsideConfirm').checked=false;$('autoBox').hidden=true;$('v26ShowOriginal').checked=true;v30Update()}
+function v30Save(){let s=v30State();s.undo.push({segments:s.segments.map(l=>({...l})),photo:s.photo});if(s.undo.length>30)s.undo.shift()}
+function v30Undo(){let s=v30State();if(s.first){s.first=null}else if(s.undo.length){let u=s.undo.pop();s.segments=u.segments;s.photo=u.photo;v30MarkDirty()}v30Update();renderPlan()}
+function v30Clear(){let s=v30State();if(!confirm('現在の図面のマーカー線をすべて消しますか？（原図・確定済みの施工面は変更しません）'))return;v30Save();if(v30Method()==='screen')s.segments=s.segments.filter(l=>l.source!=='screen');else{s.segments=[];s.photo={loaded:true,cleared:true}}s.first=null;v30MarkDirty();renderPlan()}
+function v30Start(mode){
+ if(!planSource||!(planScale.x>0&&planScale.y>0)||planBusy)return;
+ setMode('move');editMode=mode;v30State().first=null;$('v26ShowOriginal').checked=true;
+ v30Update();editButtons();renderPlan();
+}
+function v30Point(p){
+ let s=v30State(),mode=editMode;
+ if(mode==='markerErase30'){
+  let best=-1,d=Infinity;
+  for(let [i,l] of s.segments.entries()){if(v30Method()==='screen'&&l.source!=='screen')continue;let q=lineGeom(l,l.vertical),dd=editProject(p,q).d;if(dd<d){best=i;d=dd}}
+  if(best<0||d>Math.max(12,editTolerance())){msg('近くの緑・ピンク線を指定してください。');return}
+  v30Save();s.segments.splice(best,1);v30MarkDirty();renderPlan();return
+ }
+ if(!s.first){s.first={x:p.x,y:p.y};v30Update();renderPlan();return}
+ let a=s.first,dx=Math.abs(p.x-a.x)*planScale.x,dy=Math.abs(p.y-a.y)*planScale.y;
+ if(Math.max(dx,dy)<100||Math.min(dx,dy)>Math.max(150,Math.max(dx,dy)*.3)){msg('水平・垂直の線の両端を指定してください（100mm以上）。');return}
+ let vertical=dy>dx,c=vertical?(p.x+a.x)/2:(p.y+a.y)/2,lo=vertical?Math.min(p.y,a.y):Math.min(p.x,a.x),hi=vertical?Math.max(p.y,a.y):Math.max(p.x,a.x);
+ v30Save();s.segments.push({vertical,c,a:lo,b:hi,kind:mode==='markerDoor30'?'door':'wall',source:'screen',thick:1});s.first=null;v30MarkDirty();renderPlan();
+}
+function v30Draw(g){
+ if(!planSource||v30Method()==='auto')return;
+ let s=v30State();if(!s.dirty&&$('v26ShowOriginal').checked&&!['markerWall30','markerDoor30','markerErase30'].includes(editMode))return;if(!s.segments.length&&!s.first)return;
+ g.save();g.lineWidth=Math.max(4,planCanvasEl.width/300);g.lineCap='round';
+ for(let l of v30Visible(s)){g.strokeStyle=l.kind==='door'?'#e12987':'#119c42';g.beginPath();g.moveTo(l.vertical?l.c:l.a,l.vertical?l.a:l.c);g.lineTo(l.vertical?l.c:l.b,l.vertical?l.b:l.c);g.stroke()}
+ if(s.first){g.fillStyle=editMode==='markerDoor30'?'#e12987':'#119c42';g.beginPath();g.arc(s.first.x,s.first.y,Math.max(6,planCanvasEl.width/200),0,Math.PI*2);g.fill()}
+ if(!s.dirty&&s.outsideLines?.length){g.strokeStyle='#e77900';g.setLineDash([8,5]);g.lineWidth=Math.max(5,planCanvasEl.width/260);for(let l of s.outsideLines){g.beginPath();g.moveTo(l.vertical?l.c:l.a,l.vertical?l.a:l.c);g.lineTo(l.vertical?l.c:l.b,l.vertical?l.b:l.c);g.stroke()}}
+ g.restore();
+}
+// Saturation and hue predicates are intentionally independent of black ink.
+// Highlighter ink crossing printed black lines may have small holes.
+// Similar pre-printed colours cannot be distinguished: use screen mode or
+// remove incorrectly detected segments from a coloured plan.
+function v30Masks(data,W,H,palette='green'){
+ let wall=new Uint8Array(W*H),door=new Uint8Array(W*H);
+ for(let j=0,i=0;j<wall.length;j++,i+=4){
+  let r=data[i],g=data[i+1],b=data[i+2],max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;
+  if(max<85||d<30||d/max<.23)continue;
+  let hue=max===r?60*((g-b)/d+6)%360:max===g?60*((b-r)/d+2):60*((r-g)/d+4);
+  if(palette==='cyan'?(hue>=168&&hue<=208&&b-r>=32&&g-r>=28):(hue>=72&&hue<=165&&g-Math.min(r,b)>=32))wall[j]=1;
+  else if((hue>=300||hue<=10)&&r-g>=30&&b-g>=8)door[j]=1;
+ }
+ return {wall,door};
+}
+function v30ExtractRuns(mask,W,H,vertical,kind,scale){
+ let span=vertical?H:W,count=vertical?W:H,along=vertical?scale.y:scale.x,cross=vertical?scale.x:scale.y;
+ let min=Math.max(10,Math.round(180/along)),gap=Math.max(2,Math.min(12,Math.round(65/along))),crossGap=2;
+ let tracks=[],done=[];
+ function flush(t){if(t.rows.length)done.push(t)}
+ for(let c=0;c<count;c++){
+  tracks=tracks.filter(t=>{if(c-t.last>crossGap){flush(t);return false}return true});
+  let start=-1,last=-1,hits=0,runs=[];
+  function finish(){if(start>=0&&last-start+1>=min&&hits/(last-start+1)>=.65)runs.push({a:start,b:last});start=-1;last=-1;hits=0}
+  for(let p=0;p<span;p++)if(mask[vertical?p*W+c:c*W+p]){if(start<0||p-last>gap){finish();start=p}last=p;hits++}
+  finish();let used=new Set();
+  for(let r of runs){
+   let t=null,best=0;
+   for(let q of tracks){if(used.has(q)||c-q.last>crossGap)continue;let z=q.rows.at(-1),ov=Math.max(0,Math.min(z.b,r.b)-Math.max(z.a,r.a)+1),ratio=ov/Math.min(z.b-z.a+1,r.b-r.a+1);if(ratio>=.70&&ov>best){best=ov;t=q}}
+   if(!t){t={last:c,rows:[]};tracks.push(t)}
+   t.rows.push({...r,c});t.last=c;used.add(t);
+  }
+ }
+ tracks.forEach(flush);
+ const med=a=>{a=a.slice().sort((a,b)=>a-b);return a[Math.floor(a.length/2)]};
+ let out=[];
+ for(let t of done){
+  let rows=t.rows,thick=rows.at(-1).c-rows[0].c+1;
+  if(rows.length<2||thick<Math.max(2,Math.min(5,Math.round(45/cross))))continue;
+  let maxLen=Math.max(...rows.map(r=>r.b-r.a+1));
+  // Only elongated marker strokes qualify, not broad filled boxes or
+  // small coloured print. Use well-supported central rows for endpoints.
+  let long=rows.filter(r=>r.b-r.a+1>=maxLen*.65);
+  if(long.length<2)continue;
+  let a=med(long.map(r=>r.a)),b=med(long.map(r=>r.b)),cc=med(long.map(r=>r.c));
+  if(b-a<min||((b-a)*along)/(thick*cross)<1.8)continue;
+  out.push({vertical,c:cc,a,b,kind,source:'paper',thick});
+ }
+ return out;
+}
+// Short green wall stems next to a marked door may be shorter than the
+// minimum elongated-stroke threshold. Recover only where the original green
+// pixels themselves sustain a connection to a nearby perpendicular line.
+function v30RecoverShort(lines,mask,W,H,scale){
+ let extra=[];
+ for(let l of lines){
+  let along=l.vertical?scale.y:scale.x,cross=l.vertical?scale.x:scale.y;
+  let max=Math.min(45,Math.round(320/along)),tol=Math.max(3,Math.min(15,Math.round(120/cross))),rad=Math.max(1,Math.min(4,Math.round(35/cross)));
+  for(let edge of [l.a,l.b]){
+   let hits=lines.filter(q=>q.vertical!==l.vertical&&Math.abs(q.c-edge)>Math.max(3,65/along)&&Math.abs(q.c-edge)<=max&&l.c>=q.a-tol&&l.c<=q.b+tol).sort((a,b)=>Math.abs(a.c-edge)-Math.abs(b.c-edge));
+   for(let q of hits){
+    let a=Math.min(q.c,edge),b=Math.max(q.c,edge),n=0,count=0,run=0,longest=0;
+    for(let u=Math.ceil(a);u<=Math.floor(b);u++){let ok=false;for(let d=-rad;d<=rad;d++){
+      let x=l.vertical?Math.round(l.c)+d:u,y=l.vertical?u:Math.round(l.c)+d;
+      if(x>=0&&y>=0&&x<W&&y<H&&mask[y*W+x]){ok=true;break}}
+     n++;if(ok){count++;run=0}else{run++;longest=Math.max(longest,run)}
+    }
+    if(count/Math.max(1,n)<.66||longest>Math.max(3,Math.round(70/along)))continue;
+    if(!lines.concat(extra).some(z=>z.vertical===l.vertical&&z.kind==='wall'&&Math.abs(z.c-l.c)<=tol/2&&z.a<=a+3&&z.b>=b-3))extra.push({vertical:l.vertical,c:l.c,a,b,kind:'wall',source:'paper',thick:rad*2});
+    break;
+   }
+  }
+ }
+ return extra;
+}
+function v30ReadPhoto(s=v30State()){
+ if(!planSource||!(planScale.x>0&&planScale.y>0))return;
+ let W=planSource.width,H=planSource.height,p=planSource.getContext('2d').getImageData(0,0,W,H).data,m=v30Masks(p,W,H,$('v30Palette').value||'green');
+ let lines=[];for(let [kind,mask] of [['wall',m.wall],['door',m.door]])for(let v of [false,true])lines.push(...v30ExtractRuns(mask,W,H,v,kind,planScale));
+ lines.push(...v30RecoverShort(lines,m.wall,W,H,planScale));
+ let drawn=s.segments.filter(l=>l.source==='screen');s.segments=lines.concat(drawn);s.photo={loaded:true};
+}
+function v30PaletteChanged(){
+ let s=v30State();v30Save();s.segments=s.segments.filter(l=>l.source==='screen');s.photo=null;s.first=null;v30MarkDirty();renderPlan();msg('壁の色を変更しました。紙マーカーを読み直してください。');
+}
+function v30ReadButton(){
+ if(!planSource||!planScale.x||!planScale.y||planBusy)return;
+ let s=v30State();if(s.photo&&!confirm('紙の色を読み直します。紙マーカーの削除修正は戻りますが、画面で追加した線は残ります。'))return;
+ v30Save();v30ReadPhoto(s);v30MarkDirty();renderPlan();msg('色の認識結果を確認し、不要な線は消去してください。');
+}
+function v30Normalize(input,scale,W,H){
+ let ls=input.filter(l=>Number.isFinite(l.c)&&Number.isFinite(l.a)&&Number.isFinite(l.b)&&l.b>l.a).map(l=>({...l}));
+ const round=x=>Math.round(x*10)/10;
+ // Snap only nearby traced/marked axes and ends. Never infer a door across
+ // an unmarked opening. Paper marker caps have a larger tolerance than taps.
+ const tol=(vertical,along,src)=>Math.max(2,Math.min(24,(src==='paper'?150:85)/(along?(vertical?scale.y:scale.x):(vertical?scale.x:scale.y))));
+ for(let vertical of [false,true]){
+  let ss=ls.filter(l=>l.vertical===vertical).sort((a,b)=>a.c-b.c),parent=ss.map((_,i)=>i),lo=ss.map(l=>l.c),hi=ss.map(l=>l.c);
+  const root=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i};
+  // Union all touching segments, including a pink bridge between two green
+  // jambs, instead of assigning them to order-dependent independent buckets.
+  for(let i=0;i<ss.length;i++)for(let j=i+1;j<ss.length;j++){
+   let a=ss[i],b=ss[j],ct=Math.min(tol(vertical,false,a.source),tol(vertical,false,b.source)),at=Math.min(tol(vertical,true,a.source),tol(vertical,true,b.source));
+   if(b.c-a.c>ct||Math.max(0,a.a-b.b,b.a-a.b)>at)continue;
+   let x=root(i),y=root(j);if(x===y)continue;
+   let low=Math.min(lo[x],lo[y]),high=Math.max(hi[x],hi[y]);if(high-low>ct*1.25)continue;
+   parent[y]=x;lo[x]=low;hi[x]=high;
+  }
+  let groups=new Map();for(let [i,l] of ss.entries()){let k=root(i);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(l)}
+  for(let items of groups.values()){
+   let sum=0,w=0;for(let l of items){let n=Math.max(1,l.b-l.a);sum+=l.c*n;w+=n}
+   let c=round(sum/w);for(let l of items)l.c=c;
+  }
+ }
+ // Intersect only physically adjacent strokes (corner and T junction).
+ for(let l of ls)for(let k of ['a','b']){
+  let t=tol(l.vertical,true,l.source),cross=tol(l.vertical,false,l.source),x=l[k];
+  let hits=ls.filter(q=>q.vertical!==l.vertical&&Math.abs(q.c-x)<=t&&l.c>=q.a-cross&&l.c<=q.b+cross).sort((a,b)=>Math.abs(a.c-x)-Math.abs(b.c-x));
+  if(hits.length)l[k]=hits[0].c;
+ }
+ // Bridge only tiny gaps between collinear marked ends, without crossing a
+ // normal doorway. Door marker itself is the only virtual divider.
+ for(let vertical of [false,true]){
+  let along=ls.filter(l=>l.vertical===vertical).sort((a,b)=>a.c-b.c||a.a-b.a);
+  for(let i=1;i<along.length;i++){let a=along[i-1],b=along[i];if(a.c!==b.c||b.a<a.b)continue;let t=Math.min(tol(vertical,true,a.source),tol(vertical,true,b.source));if(b.a-a.b<=t){let mid=round((a.b+b.a)/2);a.b=mid;b.a=mid}}
+ }
+ let merged=[];
+ for(let l of ls.sort((a,b)=>Number(a.vertical)-Number(b.vertical)||a.kind.localeCompare(b.kind)||a.c-b.c||a.a-b.a)){
+  let p=merged.at(-1);
+  if(p&&p.vertical===l.vertical&&p.kind===l.kind&&p.c===l.c&&l.a<=p.b+.01)p.b=Math.max(p.b,l.b);else if(l.b>l.a)merged.push(l);
+ }
+ let doors=merged.filter(l=>l.kind==='door'),walls=merged.filter(l=>l.kind==='wall').flatMap(l=>subtractRange(l.a,l.b,doors.filter(d=>d.vertical===l.vertical&&d.c===l.c).map(d=>[d.a,d.b])).map(([a,b])=>({...l,a,b})));
+ return walls.concat(doors).filter(l=>l.b-l.a>.01&&l.c>=0&&l.c<=(l.vertical?W:H)&&l.a>=0&&l.b<=(l.vertical?H:W));
+}
+// Exact coordinate compression and flood fill. Outside is connected to the
+// margins of the original image; only actual closed marked loops are rooms.
+function v30Partition(lines,W,H){
+ let xs=[-1,W+1],ys=[-1,H+1];
+ for(let l of lines){if(l.vertical){xs.push(l.c);ys.push(l.a,l.b)}else{ys.push(l.c);xs.push(l.a,l.b)}}
+ xs=[...new Set(xs)].sort((a,b)=>a-b);ys=[...new Set(ys)].sort((a,b)=>a-b);
+ let nx=xs.length-1,ny=ys.length-1;if(nx*ny>65000||lines.length>650)return {error:'線が多すぎます。不要なマーカーを消すか、図面を分けてください。'};
+ let xmap=new Map(xs.map((x,i)=>[x,i])),ymap=new Map(ys.map((x,i)=>[x,i]));
+ let V=new Uint8Array((nx+1)*ny),Hh=new Uint8Array(nx*(ny+1));
+ for(let l of lines){if(l.vertical){let i=xmap.get(l.c);for(let j=ymap.get(l.a);j<ymap.get(l.b);j++)V[j*(nx+1)+i]=1}else{let j=ymap.get(l.c);for(let i=xmap.get(l.a);i<xmap.get(l.b);i++)Hh[j*nx+i]=1}}
+ let cell=new Int32Array(nx*ny);
+ function flood(k,id){let q=[k];cell[k]=id;for(let n=0;n<q.length;n++){let p=q[n],i=p%nx,j=(p/nx)|0;for(let [next,ok] of [[p-1,i>0&&!V[j*(nx+1)+i]],[p+1,i<nx-1&&!V[j*(nx+1)+i+1]],[p-nx,j>0&&!Hh[j*nx+i]],[p+nx,j<ny-1&&!Hh[(j+1)*nx+i]]])if(ok&&!cell[next]){cell[next]=id;q.push(next)}}}
+ flood(0,1);let count=1;for(let k=0;k<cell.length;k++)if(!cell[k])flood(k,++count);
+ let groups=Array.from({length:count-1},()=>[]),zones=[],prev=new Map(),prevZone=new Map();
+ for(let j=0;j<ny;j++){
+  let next=new Map(),nz=new Map();
+  for(let i=0;i<nx;){let id=cell[j*nx+i],a=i++;if(id===1)continue;while(i<nx&&cell[j*nx+i]===id)i++;let k=id+':'+a+':'+i,z=prev.get(k);if(z)z.y2=ys[j+1];else{z={x1:xs[a],x2:xs[i],y1:ys[j],y2:ys[j+1]};groups[id-2].push(z)}next.set(k,z)}
+  for(let i=0;i<nx;){let a=i++;if(cell[j*nx+a]===1)continue;while(i<nx&&cell[j*nx+i]!==1)i++;let k=a+':'+i,z=prevZone.get(k);if(z)z.y2=ys[j+1];else{z={x1:xs[a],x2:xs[i],y1:ys[j],y2:ys[j+1]};zones.push(z)}nz.set(k,z)}
+  prev=next;prevZone=nz
+ }
+ const inside=(i,j)=>i>=0&&j>=0&&i<nx&&j<ny&&cell[j*nx+i]>1;
+ let pieces=[];
+ for(let l of lines){
+  const cuts=l.vertical?ys:xs,axis=l.vertical?xmap.get(l.c):ymap.get(l.c),start=l.vertical?ymap.get(l.a):xmap.get(l.a),end=l.vertical?ymap.get(l.b):xmap.get(l.b);
+  let prior=null;
+  for(let i=start;i<end;i++){
+   let a=l.vertical?inside(axis-1,i):inside(i,axis-1),b=l.vertical?inside(axis,i):inside(i,axis),type=!a&&!b?'outside':a&&b?'interior':'exterior';
+   if(prior&&prior.type===type)prior.b=cuts[i+1];else {prior={...l,a:cuts[i],b:cuts[i+1],type};pieces.push(prior)}
+  }
+ }
+ return {groups,zones,pieces,outside:pieces.filter(l=>l.type==='outside')};
+}
+function v30Evidence(lines,W,H){
+ let mask=new Uint8Array(W*H),h=[],v=[],dh=[],dv=[];
+ for(let l of lines){(l.kind==='door'?(l.vertical?dv:dh):(l.vertical?v:h)).push(l);
+  let r=2;for(let z=Math.round(l.a);z<=Math.round(l.b);z++)for(let d=-r;d<=r;d++){
+   let x=l.vertical?Math.round(l.c)+d:z,y=l.vertical?z:Math.round(l.c)+d;if(x>=0&&y>=0&&x<W&&y<H)mask[y*W+x]=1;
+  }
+ }
+ return {W,H,col:mask,dark:mask,wallInk:mask,colored:true,rawH:h.concat(dh),rawV:v.concat(dv),thinH:[],thinV:[],h,v,strictH:h,strictV:v,doorsH:dh,doorsV:dv}
+}
+function v30Generate(){
+ let s=v30State(),mode=v30Method();if(mode==='paper'&&!s.photo)v30ReadPhoto(s);
+ s.first=null;editMode='';editPoints=[];editTarget=null;editHistory=[];v27BarrierDraft=[];v26WallDraft=[];v20Correction=null;v21TapDraft=null;v18RoomSeeds=[];v19ResetSeeds();v27Graph=null;v18RoomEvidence=null;roomVirtualLines=[];autoRows=[];roomSerial=0;roomExpanded.clear();autoReady=true;autoGeneration++;v25AuditLimited=false;
+ $('autoBox').hidden=false;$('v26ShowOriginal').checked=false;$('v25DimVisible').checked=false;
+ let W=planSource.width,H=planSource.height,visible=v30Visible(s),lines=visible.length<=650?v30Normalize(visible,planScale,W,H):[],p=visible.length>650?{error:'色付き線が多すぎます。紙の色を変更するか画面指定を使用してください。'}:v30Partition(lines,W,H);s.dirty=false;s.resultMode=mode;s.lastError=null;s.outside=0;s.outsideLines=[];$('v30OutsideConfirm').checked=false;
+ if(p.error||!p.groups.length){
+   $('autoStatus').textContent=p.error||'閉じた部屋がありません。外周を緑の線で一周し、扉の開口はピンクの線でつないでください。黒い線は無視します。';
+   s.lastError=$('autoStatus').textContent;$('v30Status').textContent=s.lastError;v25AuditLimited=true;v17ScopeFailed=true;renderAuto();v30Update();return
+ }
+ // Exclude any marked stroke without an enclosed room on either side; make
+ // omissions visible and explicitly require review before finalizing.
+ let active=p.pieces.filter(l=>l.type!=='outside'),e=v30Evidence(active,W,H);v18RoomEvidence=e;v18RoomProfile='marker';
+ for(let l of active)if(l.kind==='wall'&&(l.b-l.a)*(l.vertical?planScale.y:planScale.x)>=100)autoRows.push(newWall(l,l.vertical,l.type==='exterior'));
+ roomVirtualLines=roomLineRows(e.doorsH,e.doorsV);
+ v27CaptureGraph(p.zones,e.h,e.v,e.doorsH,e.doorsV,[]);v27Graph.marker30=true;
+ for(let rs of p.groups){
+  let area=rs.reduce((n,q)=>n+(q.x2-q.x1)*(q.y2-q.y1)*planScale.x*planScale.y/1e6,0);
+  let room={...newRoom(),roomGeometry21:true,roomBoundarySupport:1},hold=area<.12;
+  if(hold){room.roomReview22='壁厚・狭小部（要確認）';room.roomName='狭小なマーカー区画（保留）'}
+  for(let q of rs){let w=Math.round(q.x2*planScale.x)-Math.round(q.x1*planScale.x),height=Math.round(q.y2*planScale.y)-Math.round(q.y1*planScale.y);if(w>0&&height>0)autoRows.push({kind:'ceiling',selected:!hold,w,height,wSource:'estimate',heightSource:'estimate',faces:1,opening:'',geom:q,...room})}
+ }
+ v27Graph.auditLimited=false;v27Graph.heldPeriphery=[];v27Graph.ceilingSignature=v27CeilingSignature();
+ s.outside=p.outside.length;s.outsideLines=p.outside;
+ $('autoStatus').textContent='マーカーだけで認識：閉じた区画 '+p.groups.length+'件、壁 '+autoRows.filter(r=>r.kind==='wall').length+'本。ピンクの扉は部屋の仕切りにのみ使用し、壁枚数に加えません。'+(s.outside?' 閉じていないマーカー '+s.outside+'区間は数量に含めていません。確認・修正してください。':'')+' マーカーの中心線での概算です。内法と開口は原図で確認してください。';
+ $('v27GraphVisible').checked=false;v30Update();editButtons();autoPdfRoomNames();renderAuto();
+}
+async function v30Run(){
+ if(!planSource||!(planScale.x>0&&planScale.y>0)||planBusy||v17ScopeRunning)return;
+ if(v30State().first){msg('線の終点を指定するか、1つ戻してください。');return}
+ if(editHistory.length&&!confirm('未確定の編集内容を再計算します。確定済み施工面は保持します。続行しますか？'))return;
+ await v17RunScope(true)
+}
+
 function v26GenerateStrict(){v27Graph=null;v26WallDraft=[];$('v26ShowOriginal').checked=false;
  v20Correction=null;v21TapDraft=null;editHistory=[];editPoints=[];editTarget=null;editMode='';editButtons();
  autoGeneration++;autoReady=true;autoRows=[];roomVirtualLines=[];roomSerial=0;roomExpanded.clear();
@@ -2838,6 +3129,8 @@ function v26GenerateStrict(){v27Graph=null;v26WallDraft=[];$('v26ShowOriginal').
 function generateAuto(confirmed=false){
  if(!confirmed&&editHistory.length&&!confirm('図面の編集内容を破棄して自動再検出しますか？'))return;
  if(!planSource||!(planScale.x>0&&planScale.y>0)){alert('横・縦の基準を設定してください');return}
+ if(v30Method()!=='auto'){v30Generate();return}
+ let ms=v30State();ms.dirty=false;ms.resultMode='auto';
  let audit=v27GenerateAndAudit();v25AuditLimited=audit.limited;v27ScopeState();v27GraphState();
  if(v27CurrentFootprint())$('autoStatus').textContent+=' 指定した外周を使用。';
  $('autoStatus').textContent+=' 外周再照合：未認識候補 '+roomGroups().filter(g=>g.rows.some(r=>r.roomGap25&&!r.selected)).length+'件（枚数に未反映）。';
@@ -2877,7 +3170,7 @@ function renderDualPreview(faces,invalid){
  renderDualCards(box,dualCalculation(faces),true);
  let area=document.createElement('div');area.className='preview-area';area.textContent='壁 '+roomArea(faces.filter(f=>f.k==='壁')).toFixed(2)+'㎡／天井 '+roomArea(faces.filter(f=>f.k==='天井')).toFixed(2)+'㎡（開口控除前）';box.append(area)
 }
-function confirmAuto(){let holds=v22PendingHolds();if(holds.length){$('v18RoomStatus').textContent='保留 '+holds.length+'区画：施工する場合は選択、不要な場合は対象外として確認してください。';$('v18RoomStatus').scrollIntoView({behavior:'smooth',block:'center'});return}let audit=v18ReviewStatus();if(audit.total&&audit.verified<audit.total){$('v18RoomStatus').textContent='部屋数・形状を原図と照合し、選択中の区画を確認済みにしてください。未確認 '+(audit.total-audit.verified)+' 件。';$('v18RoomStatus').scrollIntoView({behavior:'smooth',block:'center'});return}if(v17ScopeRunning||v17ScopeFailed){$('v17ScopeWarning').hidden=false;$('v17ScopeWarning').textContent='施工範囲の検出が未完了です。再検出してください。';return}if(v17ProvisionalAxis){$('v17ScopeWarning').hidden=false;$('v17ScopeWarning').textContent='概算結果です。確定するには'+(v17ProvisionalAxis==='x'?'横':'縦')+'の基準寸法を設定してください。';$('manualCalibration').open=true;$('manualCalibration').scrollIntoView({behavior:'smooth'});return}const {out,invalid}=buildAutoFaces();if(invalid){alert('選択中の候補に未入力・無効な寸法があります');$('autoDetail').open=true;$('autoDetail').scrollIntoView({behavior:'smooth'});return}if(!out.length){alert('候補を選択してください');return}editSyncImported=true;replaceImportedFaces(out);show();calc();$('result').scrollIntoView({behavior:'smooth'});$('autoStatus').textContent='確認した候補を施工面に取り込みました（'+out.length+'面）。'}
+function confirmAuto(){let ms=v30State();if(v30Method()!=='auto'&&(ms.dirty||ms.resultMode!==v30Method()||ms.lastError)){alert('先にマーカーで部屋を認識・計算してください。');return}if(v30Method()!=='auto'&&ms.outside&&!$('v30OutsideConfirm').checked){alert('閉じていない橙色のマーカー線を修正するか、対象外を確認してください。');return}let holds=v22PendingHolds();if(holds.length){$('v18RoomStatus').textContent='保留 '+holds.length+'区画：施工する場合は選択、不要な場合は対象外として確認してください。';$('v18RoomStatus').scrollIntoView({behavior:'smooth',block:'center'});return}let audit=v18ReviewStatus();if(audit.total&&audit.verified<audit.total){$('v18RoomStatus').textContent='部屋数・形状を原図と照合し、選択中の区画を確認済みにしてください。未確認 '+(audit.total-audit.verified)+' 件。';$('v18RoomStatus').scrollIntoView({behavior:'smooth',block:'center'});return}if(v17ScopeRunning||v17ScopeFailed){$('v17ScopeWarning').hidden=false;$('v17ScopeWarning').textContent='施工範囲の検出が未完了です。再検出してください。';return}if(v17ProvisionalAxis){$('v17ScopeWarning').hidden=false;$('v17ScopeWarning').textContent='概算結果です。確定するには'+(v17ProvisionalAxis==='x'?'横':'縦')+'の基準寸法を設定してください。';$('manualCalibration').open=true;$('manualCalibration').scrollIntoView({behavior:'smooth'});return}const {out,invalid}=buildAutoFaces();if(invalid){alert('選択中の候補に未入力・無効な寸法があります');$('autoDetail').open=true;$('autoDetail').scrollIntoView({behavior:'smooth'});return}if(!out.length){alert('候補を選択してください');return}editSyncImported=true;replaceImportedFaces(out);show();calc();$('result').scrollIntoView({behavior:'smooth'});$('autoStatus').textContent='確認した候補を施工面に取り込みました（'+out.length+'面）。'}
 
 </script>
 <script>
@@ -2994,7 +3287,7 @@ function v15Strong(c){let mini=v15Mini(c),stats=v15Stats(mini),m={a:stats.vf?.b|
 let v15Original=null,v15OriginalAngle=0,v15GeometryReady=false,v15PreviewSource=null,v15PreviewMode='after',v15Points=[];
 function v15Remember(c){v15Original=c;v15OriginalAngle=planAngle;v15GeometryReady=false;v15PreviewMode='after';v15PreviewSource=null;v15Points=[];if($('v15Panel'))$('v15Panel').open=false}
 function v15OrientedOriginal(){return !v15Original?planSource:v12Rotate(v15Original,(planAngle-v15OriginalAngle+360)%360)}
-function v15SafeToChange(){if(!planSource||!planFile||isPdfFile(planFile)||planBusy)return false;return !(planScale.x||planScale.y||autoRows.length||dimCandidates.length)||confirm('写真の補正を変更すると、現在の基準寸法・認識候補・未確定の施工候補をリセットします。確定済みの施工面は保持します。続けますか？')}
+function v15SafeToChange(){if(!planSource||!planFile||isPdfFile(planFile)||planBusy)return false;return !(planScale.x||planScale.y||autoRows.length||dimCandidates.length)||confirm('写真の補正を変更すると、現在の基準寸法・マーカー指定・認識候補・未確定の施工候補をリセットします。確定済みの施工面は保持します。続けますか？')}
 function v15PreviewZoom(){$('v15Preview').style.width=(Number($('v15Zoom').value)||100)+'%'}
 function v15PreviewDraw(){let el=$('v15Preview');if(!el||!$('v15Panel').open||!planSource)return;let source=v15PreviewMode==='after'?planSource:v15OrientedOriginal();if(!source)return;v15PreviewSource=source;let f=Math.min(1,1000/Math.max(source.width,source.height));el.width=Math.round(source.width*f);el.height=Math.round(source.height*f);let g=el.getContext('2d');g.drawImage(source,0,0,el.width,el.height);v15PreviewZoom();if(v15PreviewMode==='manual'){let pts=v15Points.map(p=>({x:p.x*el.width/source.width,y:p.y*el.height/source.height}));g.lineWidth=Math.max(2,el.width/250);g.strokeStyle='#e8590c';g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));if(pts.length===4)g.closePath();g.stroke();pts.forEach((p,i)=>{g.fillStyle='#e8590c';g.beginPath();g.arc(p.x,p.y,Math.max(6,el.width/85),0,2*Math.PI);g.fill();g.fillStyle='white';g.font='bold '+Math.max(13,el.width/48)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(String(i+1),p.x,p.y)});$('v15PreviewNote').textContent=pts.length<4?'次に指定：'+['左上','右上','右下','左下'][pts.length]+'（'+pts.length+'/4）':'4点指定済み。範囲を確認して補正を適用してください。'}else $('v15PreviewNote').textContent=v15PreviewMode==='before'?'元写真（同じ向き）':'現在の図面：'+v12PhotoGeometry;$('v15ManualActions').hidden=v15PreviewMode!=='manual';$('v15ApplyQuad').disabled=v15Points.length!==4||planBusy}
 function v15OpenPreview(mode){if(!planSource||!planFile||isPdfFile(planFile)||planBusy)return;v15PreviewMode=mode;if(mode==='manual')v15Points=[];$('v15Panel').open=true;v15PreviewDraw()}
@@ -3482,7 +3775,7 @@ function boardChanged(){
  updateAutoSummary();if(F.length)calc()
 }
 let editMode='',editPoints=[],editTarget=null,editHistory=[],editSyncImported=false,v20Correction=null,v21TapDraft=null;
-function editButtons(){v27ScopeState();v27GraphState();if($('v26ClearDraft'))$('v26ClearDraft').hidden=editMode!=='splitRoom';$('v21TapPanel').hidden=editMode!=='roomTap21';$('v21TapBack').disabled=!editPoints.length||planBusy;$('v21TapPreview').disabled=editPoints.length<2||planBusy||!!v21TapDraft;$('v21TapApply').disabled=!v21TapDraft||planBusy;document.querySelectorAll('[data-edit]').forEach(b=>{b.style.background=b.dataset.edit===editMode?'#17415b':'#126b69';b.setAttribute('aria-pressed',String(b.dataset.edit===editMode))});$('editOpening').hidden=editMode!=='opening';$('roomPolygonTools').hidden=editMode!=='roomPolygon'||v20IsCorrecting();$('v20CorrectPanel').hidden=!v20IsCorrecting();$('v20PreviewPolygon').hidden=!(v20IsCorrecting()&&editMode==='roomPolygon');$('v20PreviewPolygon').disabled=editPoints.length<4||!!v20Correction?.draft;$('v20ApplyCorrection').disabled=!v20Correction?.draft;$('roomPolyBack').disabled=editPoints.length<1;$('roomPolyDone').disabled=editPoints.length<3;$('editUndo').disabled=!editHistory.length;let mv=$('editMove');mv.style.background=!editMode&&planMode==='move'?'#17415b':'#126b69'}
+function editButtons(){v27ScopeState();v27GraphState();v30Update();if($('v26ClearDraft'))$('v26ClearDraft').hidden=editMode!=='splitRoom';$('v21TapPanel').hidden=editMode!=='roomTap21';$('v21TapBack').disabled=!editPoints.length||planBusy;$('v21TapPreview').disabled=editPoints.length<2||planBusy||!!v21TapDraft;$('v21TapApply').disabled=!v21TapDraft||planBusy;document.querySelectorAll('[data-edit]').forEach(b=>{b.style.background=b.dataset.edit===editMode?'#17415b':'#126b69';b.setAttribute('aria-pressed',String(b.dataset.edit===editMode))});$('editOpening').hidden=editMode!=='opening';$('roomPolygonTools').hidden=editMode!=='roomPolygon'||v20IsCorrecting();$('v20CorrectPanel').hidden=!v20IsCorrecting();$('v20PreviewPolygon').hidden=!(v20IsCorrecting()&&editMode==='roomPolygon');$('v20PreviewPolygon').disabled=editPoints.length<4||!!v20Correction?.draft;$('v20ApplyCorrection').disabled=!v20Correction?.draft;$('roomPolyBack').disabled=editPoints.length<1;$('roomPolyDone').disabled=editPoints.length<3;$('editUndo').disabled=!editHistory.length;let mv=$('editMove');mv.style.background=!editMode&&planMode==='move'?'#17415b':'#126b69'}
 function editSay(s){$('editStatus').textContent=s;msg(s)}
 function startEdit(m){$('v26ShowOriginal').checked=false;if(m==='roomPolygon')$('v18FullPolygon').checked=false;if(!(planScale.x>0&&planScale.y>0)){editSay('先に横・縦の基準を設定してください。');return}setMode('move');editMode=m;editPoints=[];editTarget=null;editButtons();let hints={gapAdd25:'黄色の未確認範囲をタップ：部屋候補に追加',gapExclude25:'黄色の未確認範囲をタップ：施工対象外として確認',toggleWall:'対象の壁をタップ：除外・復帰',cutWall:'除外したい壁区間の始点と終点を同じ壁上で指定',addWall:'追加する壁の両端を指定',opening:'窓・ドアの高さと下端を入力し、同じ壁上で左右の端を指定',faces:'壁をタップして片面・両面を切替',toggleCeiling:'天井の内側をタップ：除外・復帰',cutCeiling:'除外する長方形の対角2点を指定（複数区画対応）',addCeiling:'追加する天井の対角2点を指定',splitRoom:'分割する部屋をタップし、次に仕切り線の両端を指定',mergeRoom:'結合する1部屋目、次に2部屋目をタップ',roomBox:'部屋として独立させる長方形の対角2点を指定（階段・玄関など）',roomPolygon:'部屋の角を順番にタップしてください。水平・垂直の辺を指定し、形状を確定します。'};editSay(hints[m]);renderPlan()}
 function editSave(){editHistory.push({rows:JSON.parse(JSON.stringify(autoRows)),ready:autoReady,serial:roomSerial,graph27:v27GraphCopy(),virtual27:JSON.parse(JSON.stringify(roomVirtualLines))});if(editHistory.length>30)editHistory.shift();editButtons()}
@@ -3755,7 +4048,7 @@ function v21DrawTap(g){
  g.restore()
 }
 
-function editPick(p){if(['barrierAdd27','barrierRemove27'].includes(editMode)){v27BarrierPoint(p);return}if(editMode==='scope27'){v27ScopePoint(p);return}if(!editMode||v20Correction?.draft)return;let mode=editMode;if(mode==='gapAdd25'||mode==='gapExclude25'){v25ResolvePoint(p,mode==='gapAdd25');return}if(mode==='roomTap21'){v21TapPoint(p);return}if(mode==='roomCorrectRect'){v20RectanglePoint(p);return}if(mode==='roomPolygon'){roomPolygonPoint(p);return}if(mode==='splitRoom'||mode==='mergeRoom'){roomEditPick(p,mode);return}
+function editPick(p){if(['markerWall30','markerDoor30','markerErase30'].includes(editMode)){v30Point(p);return}if(['barrierAdd27','barrierRemove27'].includes(editMode)){v27BarrierPoint(p);return}if(editMode==='scope27'){v27ScopePoint(p);return}if(!editMode||v20Correction?.draft)return;let mode=editMode;if(mode==='gapAdd25'||mode==='gapExclude25'){v25ResolvePoint(p,mode==='gapAdd25');return}if(mode==='roomTap21'){v21TapPoint(p);return}if(mode==='roomCorrectRect'){v20RectanglePoint(p);return}if(mode==='roomPolygon'){roomPolygonPoint(p);return}if(mode==='splitRoom'||mode==='mergeRoom'){roomEditPick(p,mode);return}
 if(['toggleWall','toggleCeiling','faces'].includes(mode)){let hit=editClosest(p,mode==='toggleCeiling'?'ceiling':'wall',true);if(!hit){editSay('候補が見つかりません。拡大して色付きの線・範囲を選択してください。');return}editSave();if(mode==='faces'){hit.r.faces=hit.r.faces===2?1:2;editFinish('壁 W'+(hit.i+1)+' を '+hit.r.faces+' 面に変更しました。')}else{hit.r.selected=!hit.r.selected;editFinish((hit.r.kind==='wall'?'壁 W':'天井 T')+(hit.i+1)+(hit.r.selected?' を復帰しました。':' を拾い出しから除外しました。'))}return}
 if(mode==='cutWall'||mode==='opening'){if(!editPoints.length){let hit=editClosest(p,'wall');if(!hit){editSay('施工対象の壁線上を選んでください。');return}editTarget=hit.i;let a=editProject(p,hit.r.geom);editPoints=[a];editSay('1点目を指定しました。同じ壁上の2点目を指定してください。');renderPlan();return}let r=autoRows[editTarget];if(!r||!r.selected||!r.geom){editPoints=[];editTarget=null;return}let t=editProject(p,r.geom),a=Math.min(t.t,editPoints[0].t),b=Math.max(t.t,editPoints[0].t);if(t.d>editTolerance()||(b-a)*r.w<1){editSay('同じ壁上の離れた2点を指定してください。');return}if(mode==='opening'){let h=Number($('editOH').value),y=Number($('editOY').value),l=Number(r.height||$('h').value),x=Math.round(a*r.w),w=Math.round(b*r.w)-x;if(!(h>0&&y>=0&&h+y<=l&&w>0)){editSay('開口の高さ・下端高さが壁の高さを超えています。');return}editSave();r.opening+=(r.opening.trim()?';':'')+[x,y,w,h].join(',');editFinish('開口 幅 '+w+' × 高さ '+h+' mm を追加しました。部分開口は切欠き前の板で計算します。')}else{editSave();let parts=[[0,a,true],[a,b,false],[b,1,true]].map(([aa,bb,s])=>editWallPiece(r,aa,bb,s)).filter(Boolean);autoRows.splice(editTarget,1,...parts);editFinish('壁の区間 '+Math.round(b*r.w-a*r.w)+' mm を除外しました。')}return}
 if(!editPoints.length){editPoints=[p];editSay('1点目を指定しました。2点目を指定してください。');renderPlan();return}let a=editPoints[0],b=p,dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y);if(mode==='addWall'){let w=Math.round(Math.hypot(dx*planScale.x,dy*planScale.y));if(w<1){editSay('離れた2点を指定してください。');return}editSave();autoRows.push({kind:'wall',selected:true,ext:false,added:true,w,height:null,faces:1,opening:'',geom:{x1:a.x,y1:a.y,x2:b.x,y2:b.y}});editFinish('壁 '+w+' mm を追加しました（初期設定：片面）。');return}if(dx*planScale.x<1||dy*planScale.y<1){editSay('長方形の離れた対角2点を指定してください。');return}let box={x1:Math.min(a.x,b.x),x2:Math.max(a.x,b.x),y1:Math.min(a.y,b.y),y2:Math.max(a.y,b.y)};if(mode==='roomBox'){if(!autoRows.some(r=>r.selected&&r.kind==='ceiling'&&r.geom&&Math.min(r.geom.x2,box.x2)>Math.max(r.geom.x1,box.x1)&&Math.min(r.geom.y2,box.y2)>Math.max(r.geom.y1,box.y1))){editSay('指定範囲に天井候補がありません。');editPoints=[];renderPlan();return}editSave();let room={...newRoom(),roomStair:false};let n=roomCarveRect(box,room);editFinish(n?'指定範囲を '+room.roomName+' として独立させました。部屋名を変更できます。':'範囲を確認してください。');return}if(mode==='addCeiling'){editSave();autoRows.push({kind:'ceiling',selected:true,added:true,w:Math.round(dx*planScale.x),height:Math.round(dy*planScale.y),faces:1,opening:'',geom:box});editFinish('天井範囲を追加しました。重複範囲がないか確認してください。');return}if(mode==='cutCeiling'){let changed=0,next=[];for(let r of autoRows){if(r.kind!=='ceiling'||!r.selected||!r.geom){next.push(r);continue}let q=r.geom,c={x1:Math.max(q.x1,box.x1),x2:Math.min(q.x2,box.x2),y1:Math.max(q.y1,box.y1),y2:Math.min(q.y2,box.y2)};if(c.x1>=c.x2||c.y1>=c.y2){next.push(r);continue}changed++;let rects=[{x1:q.x1,x2:q.x2,y1:q.y1,y2:c.y1},{x1:q.x1,x2:q.x2,y1:c.y2,y2:q.y2},{x1:q.x1,x2:c.x1,y1:c.y1,y2:c.y2},{x1:c.x2,x2:q.x2,y1:c.y1,y2:c.y2},c];rects.forEach((z,i)=>{if(z.x2>z.x1&&z.y2>z.y1){let piece=editCeilPiece(r,z,i!==4);if(piece)next.push(piece)}})}if(!changed){editPoints=[];editSay('指定範囲に施工対象の天井がありません。');renderPlan();return}editSave();autoRows=next;editFinish('天井 '+changed+' 区画の指定範囲を除外しました。');return}}
