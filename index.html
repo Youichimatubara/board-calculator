@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>石膏ボード拾い出し Ver.28</title>
+<title>石膏ボード拾い出し Ver.29</title>
 <style>
 body{font:16px system-ui;background:#eef2f5;color:#172b39;max-width:800px;margin:auto;padding:16px}
 section{background:white;border-radius:12px;padding:16px;margin:12px 0}
@@ -123,7 +123,7 @@ h2,h3{line-height:1.4}
 .dual-card-note{margin:0;padding:10px;text-align:center;font-size:13px;color:#31515f;background:#f3f7f7}
 @media(min-width:700px){.material-panels{grid-template-columns:repeat(2,minmax(0,1fr))}.material-panels:has(#ceilingMaterial[hidden]){grid-template-columns:minmax(0,1fr)}}
 </style>
-<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.28</small></h1>
+<h1>石膏ボード拾い出し <small style="font-size:12px;font-weight:normal">Ver.29</small></h1>
 <nav class="step-nav" aria-label="拾い出しの手順">
 <button type="button" id="step1" onclick="goStep(1)" aria-current="step"><span>1</span>図面選択</button>
 <button type="button" id="step2" onclick="goStep(2)" disabled><span>2</span>寸法確認</button>
@@ -2406,7 +2406,10 @@ function v27ReviewNarrow(){
 }
 function v27RebuildRooms(){
  let t=v27Graph;if(!v27GraphValid())return;
- let grouped=v26GroupStrict(t.zones,t.h,t.v,t.dh,t.dv),rows=autoRows.filter(r=>r.kind==='wall');
+ let actualScale=planScale,grouped;
+ try{planScale=v29AnalysisScale(actualScale);grouped=v26GroupStrict(t.zones,t.h,t.v,t.dh,t.dv)}
+ finally{planScale=actualScale}
+ let rows=autoRows.filter(r=>r.kind==='wall');
  // Explicitly entered graph edges are stored as virtual boundaries only.
  // Preserve wall takeoff, and invalidate only this page's confirmed ceiling.
  roomVirtualLines=roomLineRows(t.dh,t.dv);roomSerial=0;
@@ -2550,11 +2553,206 @@ function v28CheckRecovered(zones,h,v,dh,dv){
  return {h:acceptedH,v:acceptedV,n,rejected}
 }
 
-function v26GenerateStrict(){v27Graph=null;v26WallDraft=[];$('v26ShowOriginal').checked=false;
- v20Correction=null;v21TapDraft=null;editHistory=[];editPoints=[];editTarget=null;editMode='';editButtons();
- autoGeneration++;autoReady=true;autoRows=[];roomVirtualLines=[];roomSerial=0;roomExpanded.clear();
- v18RoomSeeds=[];v19ResetSeeds();v18RoomEvidence=null;v25AuditLimited=true;
- $('autoBox').hidden=false;$('roomNameStatus').textContent='';
+// Inspect actual door symbol: independent quarter-arc and leaf evidence,
+// including contrast on either side of the arc. Distances use drawing scale.
+function v29SwingScore(e,vertical,c,hinge,dir,side,width){
+ let along=vertical?planScale.y:planScale.x,cross=vertical?planScale.x:planScale.y, r=width/along;
+ const px=(u,w,tol=1)=>v26InkNear(e.dark,e.W,e.H,vertical?c+w/cross:u,vertical?u:c+w/cross,tol);
+ let arc=0,leaf=0,noise=0,parts=[0,0,0],n=0;
+ for(let deg=12;deg<=78;deg+=6){
+   let a=deg*Math.PI/180, u=hinge+dir*r*Math.cos(a),w=side*width*Math.sin(a);
+   let hit=px(u,w,1);arc+=hit;parts[Math.floor(n/4)]+=hit;n++;
+   noise+=px(hinge+dir*(width-55)/along*Math.cos(a),side*(width-55)*Math.sin(a),0)+px(hinge+dir*(width+55)/along*Math.cos(a),side*(width+55)*Math.sin(a),0)
+ }
+ for(let t=.14;t<=.94;t+=.08)leaf+=px(hinge,side*width*t,1);
+ let end=0;for(let t of [1.12,1.20,1.28])end+=px(hinge,side*width*t,1);
+ return {arc:arc/n,leaf:leaf/11,noise:noise/(2*n),end,parts,score:(arc/n)*.52+(leaf/11)*.40-noise/(2*n)*.12-end*.025}
+}
+function v29Stripe(e,vertical,c,a,b){
+ let along=vertical?planScale.y:planScale.x,cross=vertical?planScale.x:planScale.y;
+ let hits=0,n=0,inside=0,col=0;
+ let half=Math.max(2,Math.round(44/cross));
+ for(let p=a;p<=b;p+=Math.max(1,Math.round(14/along))){
+  let row=0,k=0;
+  for(let d=-half;d<=half;d++){
+   let x=Math.round(vertical?c+d:p),y=Math.round(vertical?p:c+d);
+   if(x<0||y<0||x>=e.W||y>=e.H)continue;
+   let i=y*e.W+x;row+=e.dark[i]||e.wallInk[i]?1:0;k++;col+=e.wallInk[i]||0;
+  }
+  if(k){inside+=row/k;hits+=row/k>=.48;n++}
+ }
+ return {fill:n?inside/n:0,coverage:n?hits/n:0,color:n?col/(n*(2*half+1)):0}
+}
+
+// A coloured structural wall may have been extended through the hall by
+// recognising the printed dimension line as its continuation. Trim only a
+// long terminal tail with sustained absence of wall ink and dense stroke;
+// never trim an internal gap or a door which is already confirmed.
+function v29TrimUnsupportedTails(e,h,v,dh,dv,outer,proposals){
+ let removed=0;
+ function trim(ls,ds,vertical){
+   let along=vertical?planScale.y:planScale.x,cross=vertical?planScale.x:planScale.y;
+   return ls.map(l=>{
+     if((l.b-l.a)*along<1050)return l;
+     let ext=vertical?outer.v:outer.h;
+     if(ext.some(q=>Math.abs(q.c-l.c)*cross<180&&Math.min(q.b,l.b)-Math.max(q.a,l.a)>(l.b-l.a)*.55))return l;
+     let step=Math.max(5,Math.round(70/along)),samples=[];
+     for(let p=l.a+step;p<=l.b-step;p+=step){
+       let t=v29Stripe(e,vertical,l.c,p-step/2,p+step/2);
+       samples.push({p,...t});
+     }
+     let colored=samples.filter(t=>t.color>=.24);
+     if(colored.length<5)return l;
+     let next={...l};
+     for(let end of ['a','b']){
+       let edge=end==='a'?colored[0].p:colored.at(-1).p;
+       let len=Math.abs(l[end]-edge)*along;
+       if(len<500||len>1250)continue;
+       // Do not erase a wall just because it lacks colour. Two independently
+       // recognised openings on the same transverse wall must bracket the
+       // junction: a door on each side plus a sustained non-wall extension.
+       let transverse=proposals.filter(d=>d.vertical!==vertical&&Math.abs(d.c-edge)*along<200);
+       let left=transverse.find(d=>d.b<=l.c+100/cross&&l.c-d.b<850/cross),
+           right=transverse.find(d=>d.a>=l.c-100/cross&&d.a-l.c<850/cross);
+       if(!left||!right||left===right||Math.abs(left.c-right.c)*along>160)continue;
+       let tail=samples.filter(t=>end==='a'?t.p<edge-step*1.5:t.p>edge+step*1.5);
+       if(tail.length<5)continue;
+       let inner=end==='a'?tail.slice(1):tail.slice(0,-1);
+       let weak=inner.filter(t=>t.fill<.46&&t.color<.11).length/inner.length;
+       let dense=inner.filter(t=>t.fill>=.60||t.color>=.16).length/inner.length;
+       let a=Math.min(l[end],edge),b=Math.max(l[end],edge);
+       if(weak<.70||dense>.18||ds.some(d=>Math.abs(d.c-l.c)*cross<170&&Math.min(d.b,b)-Math.max(d.a,a)>80/along))continue;
+       let cutoff=(left.c+right.c)/2;
+       // Terminate at the actual transverse wall axis, not the door leaf's
+       // slightly offset axis. Otherwise a small artificial gap opens a
+       // neighbouring closet into the hall.
+       let crosses=(vertical?h:v).filter(q=>Math.abs(q.c-cutoff)*along<240&&q.a<=l.c+100/cross&&q.b>=l.c-100/cross);
+       let endJunction=end==='b'?Math.max(cutoff,...crosses.map(q=>q.c)):Math.min(cutoff,...crosses.map(q=>q.c));
+       next[end]=endJunction+(end==='a'?-1:1)*step*.7;removed++;
+     }
+     return next
+   })
+ }
+ return {h:trim(h,dh,false),v:trim(v,dv,true),removed}
+}
+// Ver.29 independent door detector: inspect the hinge, full leaf and curved
+// swing, AND compare the opening with denser structural jamb bands on each
+// side. This finds a door even when the old line tracer merged its leaf
+// into a long stroke. No room label/quantity or preset drawing coordinates.
+function v29FindSwingPartitions(e,zones,h,v,dh,dv,outer,maxDoor){
+ if(maxDoor<450)return {h,v,dh,dv,found:0,review:[]};
+ let all=[];
+ for(let vertical of [false,true]){
+  let along=vertical?planScale.y:planScale.x,cross=vertical?planScale.x:planScale.y,
+      ls=vertical?v:h,ps=vertical?h:v,ext=vertical?outer.v:outer.h,pe=vertical?outer.h:outer.v,
+      raw=vertical?e.rawV:e.rawH,span=vertical?e.H:e.W,count=vertical?e.W:e.H;
+  let step=Math.max(1,Math.round(20/along)),dc=Math.max(1,Math.round(19/cross)),
+      wa=Math.max(10,Math.round(170/along)),minW=Math.ceil(480/along),maxW=Math.floor(Math.min(1200,maxDoor)/along),
+      half=Math.max(2,Math.round(44/cross)),axes=new Map();
+  // Focus on actual structural runs and near raw axes. A whole-page text
+  // search is deliberately not performed. Dedup axes on a regular grid.
+  for(let l of ls){
+    if((l.b-l.a)*along<400)continue;
+    if(ext.some(q=>Math.abs(q.c-l.c)*cross<210&&(Math.min(q.b,l.b)-Math.max(q.a,l.a))>(l.b-l.a)*.70))continue;
+    let near=raw.filter(q=>Math.abs(q.c-l.c)*cross<240&&(Math.min(q.b,l.b)-Math.max(q.a,l.a))>120/along);
+    for(let c0 of [l.c,...near.map(q=>q.c)])for(let off=-75/cross;off<=75/cross;off+=dc){
+      let c=Math.round((c0+off)/dc)*dc;if(c<half||c>=count-half)continue;
+      if(!axes.has(c))axes.set(c,[]);
+      axes.get(c).push({a:Math.max(0,l.a-1300/along),b:Math.min(span-1,l.b+1300/along)})
+    }
+  }
+  function pix(c,p,d){let x=vertical?c+d:p,y=vertical?p:c+d;if(x<0||y<0||x>=e.W||y>=e.H)return 0;let ix=y*e.W+x;return e.dark[ix]||e.wallInk[ix]?1:0}
+  function leaf(c,u,side,w){let n=0;for(let t=.16;t<=.94;t+=.10)n+=v26InkNear(e.dark,e.W,e.H,vertical?c+side*w*t/cross:u,vertical?u:c+side*w*t/cross,1);return n>=7}
+  let tested=0;
+  for(let [c,windows] of axes){
+   if(tested>220000)break;
+   let stops=mergeRuns(windows.map(q=>({...q,c:0})),0,2),prefix=new Float32Array(span+1);
+   for(let p=0;p<span;p++){let n=0;for(let d=-half;d<=half;d++)n+=pix(c,p,d);prefix[p+1]=prefix[p]+n/(half*2+1)}
+   function avg(a,b){a=Math.max(0,Math.round(a));b=Math.min(span,Math.round(b));return b>a?(prefix[b]-prefix[a])/(b-a):0}
+   // Structural T-junctions on both sides of the candidate door span.
+   let joints=[...ps,...pe].filter(q=>q.a<=c+170/cross&&q.b>=c-170/cross).map(q=>q.c).sort((a,b)=>a-b);
+   if(joints.length<2)continue;
+   for(let win of stops)for(let a=Math.max(wa,Math.round(win.a));a<=Math.min(span-wa-minW,win.b);a+=step){
+     let L=joints.filter(x=>x<=a+100/along&&a-x<=1400/along).at(-1);if(L==null)continue;
+     let left=avg(a-wa-2,a-2);if(left<.47)continue;
+     for(let width=minW;width<=maxW;width+=Math.max(2,Math.round(27/along))){
+       let b=a+width;if(b+wa+2>=span||b>win.b)break;
+       let R=joints.find(x=>x>=b-100/along&&x-b<=1400/along);if(R==null||R-L<=width)continue;
+       let right=avg(b+2,b+wa+2),gap=avg(a+2,b-2);
+       if(right<.47||gap>.45||Math.min(left,right)-gap<.13)continue;
+       if(a-L>120/along&&avg(L,a)<.46||R-b>120/along&&avg(b,R)<.46)continue;
+       // Ignore the exterior. A real interior partition has drawing area on
+       // both sides at the door centre, not a balcony/outer-edge connection.
+       let center=(a+b)/2,delta=170/cross;
+       function inside(offset){let x=vertical?c+offset:center,y=vertical?center:c+offset;return zones.some(z=>x>=z.x1&&x<=z.x2&&y>=z.y1&&y<=z.y2)}
+       if(!inside(delta)||!inside(-delta))continue;
+       for(let [hinge,dir] of [[a,1],[b,-1]])for(let side of [-1,1]){
+        tested++;let w=width*along;if(!leaf(c,hinge,side,w))continue;
+        let sc=v29SwingScore(e,vertical,c,hinge,dir,side,w);
+        if(sc.arc<.83||sc.leaf<.82||sc.parts.some(n=>n<3)||sc.noise>.36)continue;
+        // Re-evaluate the full shape at small offsets. Require sharper
+        // evidence, not merely an arc-shaped patch of annotations.
+        let best=null;
+        for(let co of [-dc,0,dc])for(let ho of [-step,0,step])for(let dw of [-20,0,20]){
+          let f=v29SwingScore(e,vertical,c+co,hinge+ho,dir,side,w+dw);
+          if(!best||f.score>best.score)best={...f,c:c+co,hinge:hinge+ho,width:w+dw}
+        }
+        if(best.arc<.91||best.leaf<.91||best.parts.some(n=>n<3)||best.noise>.29||best.score<.80)continue;
+        let aa=Math.min(best.hinge,best.hinge+dir*best.width/along),bb=Math.max(best.hinge,best.hinge+dir*best.width/along);
+        if(aa<L-100/along||bb>R+100/along)continue;
+        let J1=v29Stripe(e,vertical,best.c,aa-wa-2,aa-2),J2=v29Stripe(e,vertical,best.c,bb+2,bb+wa+2),O=v29Stripe(e,vertical,best.c,aa+3,bb-3);
+        if(Math.min(J1.fill,J2.fill)<.49||Math.min(J1.coverage,J2.coverage)<.60||O.coverage>.16||O.fill>.46||O.color>.15)continue;
+        all.push({vertical,c:best.c,a:aa,b:bb,L,R,score:best.score+(left+right-2*gap)*.10,arc:best.arc,leaf:best.leaf,J1,J2,O,dir,side,noise:best.noise})
+       }
+     }
+   }
+  }
+ }
+ // One physical doorway can produce many neighbouring samples; keep the
+ // best match. A topology test is an extra guard against tiny sliver rooms,
+ // not the evidence for a wall.
+ let proposals=[];
+ for(let d of all.sort((a,b)=>b.score-a.score)){
+  let along=d.vertical?planScale.y:planScale.x,cross=d.vertical?planScale.x:planScale.y;
+  if(proposals.some(q=>q.vertical===d.vertical&&Math.abs(q.c-d.c)*cross<170&&Math.abs(q.a-d.a)*along<180&&Math.abs(q.b-d.b)*along<180))continue;
+  proposals.push(d);if(proposals.length>=60)break
+ }
+ let found=0,review=[];
+ for(let d of proposals){
+  let {vertical,c,a,b,L,R}=d,ls=vertical?v:h,ds=vertical?dv:dh,along=vertical?planScale.y:planScale.x,cross=vertical?planScale.x:planScale.y;
+  let center=(a+b)/2,offset=220/cross;
+  function sideGroup(grouping,side){
+    let x=vertical?c+side*offset:center,y=vertical?center:c+side*offset;
+    return grouping.groups.findIndex(rs=>rs.some(q=>x>=q.x1&&x<=q.x2&&y>=q.y1&&y<=q.y2))
+  }
+  let before=v26GroupStrict(zones,h,v,dh,dv),left=sideGroup(before,-1),right=sideGroup(before,1);
+  if(left<0||right<0||left!==right)continue;
+  // Remove the old parallel stroke only where the verified wall and door
+  // replace it. Use actual jamb axis, not a long dimension line.
+  let nextLs=ls.flatMap(l=>Math.abs(l.c-c)*cross<=210?subtractRange(l.a,l.b,[[L,R]]).map(([lo,hi])=>({...l,a:lo,b:hi})): [l]);
+  if((a-L)*along>=120)nextLs.push({c,a:L,b:a,source:'wall29'});
+  if((R-b)*along>=120)nextLs.push({c,a:b,b:R,source:'wall29'});
+  let nextDs=ds.filter(q=>Math.abs(q.c-c)*cross>210||Math.max(q.a,L)>=Math.min(q.b,R));
+  nextDs.push({c,a:Math.max(L,a),b:Math.min(R,b),source:'door29',score:d.score});
+  let g=v26GroupStrict(zones,vertical?h:nextLs,vertical?nextLs:v,vertical?dh:nextDs,vertical?nextDs:dv),
+      i=sideGroup(g,-1),j=sideGroup(g,1);
+  if(!g.fallback&&i>=0&&j>=0&&i!==j){
+   let A=v21Features(g.groups[i]),B=v21Features(g.groups[j]);
+   if(A.area>=.55&&B.area>=.55&&A.w>=.40&&B.w>=.40){
+     if(vertical){v=nextLs;dv=nextDs}else{h=nextLs;dh=nextDs}found++;continue
+   }
+  }
+  review.push(d)
+ }
+ return {h,v,dh,dv,found,review,proposals}
+}
+
+function v29AnalysisScale(scale){
+ const bucket=x=>Number(Math.pow(2,Math.round(Math.log2(x)*4)/4).toPrecision(2));
+ if(Math.max(scale.x,scale.y)/Math.min(scale.x,scale.y)<=1.08){let g=bucket(Math.sqrt(scale.x*scale.y));return {x:g,y:g}}
+ return {x:bucket(scale.x),y:bucket(scale.y)}
+}
+function v29BuildStructural(){
  let W=planSource.width,H=planSource.height,p=planSource.getContext('2d').getImageData(0,0,W,H).data,masks=v18ColourMasks(p,W,H);
  let mode=$('roomDetectMode').value||'auto',marked=new Uint8Array(W*H);
  for(let i=0,j=0;i<p.length;i+=4,j++){
@@ -2575,7 +2773,7 @@ function v26GenerateStrict(){v27Graph=null;v26WallDraft=[];$('v26ShowOriginal').
  let reviewZones=colored?v18FootprintGaps(zones,masks.col,W,H):[];
  if(!colored){coarseH=mh.confident;coarseV=mv.confident;zones=ceilingBands(coarseH)}
  if(v27ScopeForRecognition()?.length)zones=v27ScopeForRecognition().map(q=>({...q}));
- if(!zones.length){$('autoStatus').textContent='壁で囲まれた外周を推定できませんでした。外周と壁・扉の位置を手動指定してください。';return}
+ if(!zones.length){$('autoStatus').textContent='壁で囲まれた外周を推定できませんでした。外周と壁・扉の位置を手動指定してください。';return null}
  let e={W,H,col:wallInk,wallInk,colored,dark,rawH:mh.confident,rawV:mv.confident,thinH:mh.thin,thinV:mv.thin,h:[],v:[]};
  if(colored&&!v27ScopeForRecognition()){let fix=v26RestoreEnvelope(zones,reviewZones,e);zones=v26InsideFootprint(fix.zones,coarseH);reviewZones=fix.pending;}
  let scope=v27ScopeForRecognition();
@@ -2589,9 +2787,34 @@ function v26GenerateStrict(){v27Graph=null;v26WallDraft=[];$('v26ShowOriginal').
  let junction=v28JunctionDoors(e,zones,h,v,outer,maxDoor,doorsH,doorsV);
  for(let [base,extra,vertical] of [[doorsH,junction.doorsH,false],[doorsV,junction.doorsV,true]])base.push(...v28ValidateDoors(e,extra,vertical,maxDoor));
 
+ let verified29=v29FindSwingPartitions(e,zones,h,v,doorsH,doorsV,outer,maxDoor);h=verified29.h;v=verified29.v;doorsH.splice(0,doorsH.length,...verified29.dh);doorsV.splice(0,doorsV.length,...verified29.dv);
+ let trimmed29=v29TrimUnsupportedTails(e,h,v,doorsH,doorsV,outer,verified29.proposals||[]);h=trimmed29.h;v=trimmed29.v;
+ 
  // Do not count the confirmed opening as solid wall board.
  function removeDoors(lines,doors,vertical){let cross=vertical?planScale.x:planScale.y;return lines.flatMap(l=>subtractRange(l.a,l.b,doors.filter(d=>Math.abs(d.c-l.c)*cross<=175).map(d=>[d.a,d.b])).map(([a,b])=>({...l,a,b}))) }
  let takeoffH=removeDoors(h,doorsH,false),takeoffV=removeDoors(v,doorsV,true);
+
+ let grouping=v26GroupStrict(zones,h,v,doorsH,doorsV);
+ let reviewByGroup=new Map(grouping.groups.map(rs=>{
+   let f=v21Features(rs,e),peripheral=!scope&&(v27PeripheralHold(rs,zones)||v27OuterXHold(rs,zones,e));
+   return [rs,{peripheral,hold:f.w<.30||f.area<.18||peripheral}]
+ }));
+ return {e,zones,h,v,doorsH,doorsV,outer,reviewZones,scope,checked,verified29,trimmed29,takeoffH,takeoffV,grouping,reviewByGroup};
+}
+function v26GenerateStrict(){v27Graph=null;v26WallDraft=[];$('v26ShowOriginal').checked=false;
+ v20Correction=null;v21TapDraft=null;editHistory=[];editPoints=[];editTarget=null;editMode='';editButtons();
+ autoGeneration++;autoReady=true;autoRows=[];roomVirtualLines=[];roomSerial=0;roomExpanded.clear();
+ v18RoomSeeds=[];v19ResetSeeds();v18RoomEvidence=null;v25AuditLimited=true;
+ $('autoBox').hidden=false;$('roomNameStatus').textContent='';
+ // Image-analysis thresholds are deliberately quantised on a logarithmic
+ // grid, independent of measurement. Subpixel jitter or a slight scale
+ // correction must not radically change a room graph. Keep pronounced
+ // aspect-ratio distortion, but ignore small axis differences for detection.
+ let actualScale=planScale,detected;
+ try{planScale=v29AnalysisScale(actualScale);detected=v29BuildStructural()}
+ finally{planScale=actualScale}
+ if(!detected)return;
+ let {e,zones,h,v,doorsH,doorsV,outer,reviewZones,scope,checked,verified29,trimmed29,takeoffH,takeoffV,grouping,reviewByGroup}=detected;
  e.h=h;e.v=v;e.strictH=h;e.strictV=v;e.doorsH=doorsH;e.doorsV=doorsV;v18RoomEvidence=e;
  // Wall materials and ceiling boundaries are distinct; door candidates add
  // a virtual barrier only and never increase wall-board quantity.
@@ -2602,15 +2825,14 @@ function v26GenerateStrict(){v27Graph=null;v26WallDraft=[];$('v26ShowOriginal').
  }
  roomVirtualLines=roomLineRows(doorsH,doorsV);
  v27CaptureGraph(zones,h,v,doorsH,doorsV,reviewZones);
- let grouping=v26GroupStrict(zones,h,v,doorsH,doorsV);
  grouping.groups.sort((a,b)=>Math.min(...a.map(q=>q.x1))-Math.min(...b.map(q=>q.x1))||Math.min(...a.map(q=>q.y1))-Math.min(...b.map(q=>q.y1)));
  for(let rs of grouping.groups){
-  let f=v21Features(rs,e),peripheral=!scope&&(v27PeripheralHold(rs,zones)||v27OuterXHold(rs,zones,e)),hold=f.w<.30||f.area<.18||peripheral,room={...newRoom(),roomGeometry21:true,roomBoundarySupport:v19BoundarySupport(rs,e)};
+  let {peripheral,hold}=reviewByGroup.get(rs),room={...newRoom(),roomGeometry21:true,roomBoundarySupport:v19BoundarySupport(rs,e)};
   if(hold){room.roomReview22=peripheral?'外周の張り出し（要確認）':'壁厚・狭小部（要確認）';room.roomName=peripheral?'外周の張り出し（保留）':'壁厚・狭小部（保留）'}
   for(let z of rs){let w=Math.round(z.x2*planScale.x)-Math.round(z.x1*planScale.x),height=Math.round(z.y2*planScale.y)-Math.round(z.y1*planScale.y);if(w>0&&height>0)autoRows.push({kind:'ceiling',selected:!hold,w,height,wSource:'estimate',heightSource:'estimate',faces:1,opening:'',geom:z,...room})}
  }
  for(let z of reviewZones){let w=Math.round((z.x2-z.x1)*planScale.x),height=Math.round((z.y2-z.y1)*planScale.y);if(w>0&&height>0)autoRows.push({kind:'ceiling',selected:false,w,height,wSource:'estimate',heightSource:'estimate',faces:1,opening:'',geom:z,...newRoom(),roomGap25:true,roomExteriorSuggested:true,roomReview22:'外周補完・未確認',roomName:'未認識範囲（要確認）'})}
- $('autoStatus').textContent='壁・扉のみで区分：壁 '+autoRows.filter(r=>r.kind==='wall').length+' 本／天井 '+roomGroups().filter(g=>g.rows.some(r=>r.selected)).length+' 候補。扉の図形を確認できた仮境界 '+(doorsH.length+doorsV.length)+' 本。'+(grouping.fallback?' 複雑なため自動仕切りを一部見送りました。':'')+' 壁の局所再検査で '+checked.n+'本を補完。壁厚・設備など '+checked.rejected+'本の疑わしい候補は仕切りに採用しませんでした。確証のない仕切りは開放のままです。原図を照合してください。';
+ $('autoStatus').textContent='壁・扉のみで区分：壁 '+autoRows.filter(r=>r.kind==='wall').length+' 本／天井 '+roomGroups().filter(g=>g.rows.some(r=>r.selected)).length+' 候補。扉の図形を確認できた仮境界 '+(doorsH.length+doorsV.length)+' 本。'+(grouping.fallback?' 複雑なため自動仕切りを一部見送りました。':'')+' 壁の局所再検査で '+checked.n+'本を補完。開き戸の弧・戸板と両側の壁を独立照合して '+verified29.found+'箇所を分離。壁線の端を再照合して '+trimmed29.removed+'箇所の疑わしい延長を除去。壁厚・設備など '+checked.rejected+'本の疑わしい候補は仕切りに採用しませんでした。確証のない仕切りは開放のままです。原図を照合してください。';
 }
 
 function generateAuto(confirmed=false){
